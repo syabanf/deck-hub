@@ -2,16 +2,41 @@ import { useMemo, useState } from 'react'
 import { useTaxonomy } from '../lib/taxonomy.jsx'
 import { IndustryIcon } from '../lib/industryIcons.jsx'
 
-// A dedicated (mock) cover photo per industry, seeded by id so each sector
-// always gets the same image. The brand gradient washes over it, so the random
-// photo reads as texture while the sector's colour + icon carry the meaning.
+// One photo per industry, chosen by eye to show what the name says. These were
+// random picsum images before, so Healthcare could just as well show a beach.
+//
+// Keyed by slug and served by Unsplash, whose licence allows this use. An
+// industry added in Master Data has no photo until one is listed here; it gets
+// its own gradient and icon, which beats a picture of something unrelated.
+const PHOTOS = {
+  tech: '1518770660439-4636190af475', // circuit board
+  finance: '1611974789855-9c2a0a7236a3', // trading chart
+  healthcare: '1576091160399-112ba8d25d1d', // doctor
+  retail: '1441986300917-64674bd600d8', // clothing store
+  media: '1598488035139-bdbb2231ce04', // recording studio
+  mobility: '1436491865332-7a61a109cc05', // aircraft wing
+  education: '1541339907198-e08756dedf3f', // graduates
+  enterprise: '1460925895917-afdab827c52f', // dashboard on a laptop
+  fnb: '1504674900247-0877df9cc836', // plated food
+  manufacturing: '1581091226825-a6a2a5aee158', // engineer at a machine
+  energy: '1509391366360-2e959784a276', // solar panels
+  agriculture: '1625246333195-78d9c38ad449', // crop rows
+  logistics: '1494412574643-ff11b0a5c1c3', // container port
+  realestate: '1541888946425-d81bb19240f5', // construction site
+  telecom: '1544197150-b99a580bb7a8', // network cabling
+  public: '1529107386315-e1a2ed48a620', // parliament chamber
+  creative: '1561070791-2526d30994b5', // colour swatches
+  property: '1560518883-ce09059eeffa', // model house and keys
+}
+
 const industryImage = (id) =>
-  `https://picsum.photos/seed/wit-industry-${id}/600/400`
+  PHOTOS[id] && `https://images.unsplash.com/photo-${PHOTOS[id]}?w=600&h=400&fit=crop&q=70&auto=format`
 
 function IndustryTile({ ind, count, onPick }) {
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const hasDecks = count > 0
+  const photo = industryImage(ind.id)
 
   return (
     <button
@@ -22,10 +47,9 @@ function IndustryTile({ ind, count, onPick }) {
         backgroundImage: `linear-gradient(135deg, ${ind.accent} 0%, ${ind.secondary || ind.accent} 100%)`,
       }}
     >
-      {/* Mock cover image */}
-      {!failed && (
+      {photo && !failed && (
         <img
-          src={industryImage(ind.id)}
+          src={photo}
           alt=""
           loading="lazy"
           onLoad={() => setLoaded(true)}
@@ -36,9 +60,10 @@ function IndustryTile({ ind, count, onPick }) {
         />
       )}
 
-      {/* Brand-colour wash so the sector's identity dominates the photo */}
+      {/* Brand-colour wash: enough to tell sectors apart, light enough that the
+          photo still reads as what it is. */}
       <div
-        className="absolute inset-0 mix-blend-multiply opacity-80"
+        className="absolute inset-0 mix-blend-multiply opacity-45"
         style={{
           backgroundImage: `linear-gradient(135deg, ${ind.accent} 0%, ${ind.secondary || ind.accent} 100%)`,
         }}
