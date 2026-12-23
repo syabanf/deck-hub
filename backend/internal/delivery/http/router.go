@@ -190,6 +190,7 @@ func NewRouter(d RouterDeps) http.Handler {
 		r.Route("/me", func(r chi.Router) {
 			r.Use(d.Tokens.JWTAuth)
 			r.Get("/", d.Me.Get)
+			r.Get("/decks", d.Me.Decks)
 			r.With(RateLimit(pwLimiter, ByUser)).Put("/password", d.Me.ChangePassword)
 		})
 	}

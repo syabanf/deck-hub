@@ -26,7 +26,14 @@ type Demo struct {
 	// from Active: "confidential" and "broken" are different problems, and a
 	// single flag would answer neither question.
 	Environment string `json:"environment"`
-	Status      string `json:"status"`
+
+	// Audience is who the demo is meant for: external (may be shown to a
+	// client) or internal (WIT only). Empty means nobody has said yet. The
+	// interface calls this "Category"; Category above is the older free-text
+	// area of work, such as "Shopfloor".
+	Audience string `json:"audience"`
+
+	Status string `json:"status"`
 
 	SortOrder int  `json:"sortOrder"`
 	Active    bool `json:"active"`
@@ -34,6 +41,17 @@ type Demo struct {
 	CreatedBy *uuid.UUID `json:"createdBy,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+// The only audiences a demo can have, besides the empty "not decided".
+const (
+	DemoExternal = "external"
+	DemoInternal = "internal"
+)
+
+// ValidDemoAudience reports whether s is an audience, or empty.
+func ValidDemoAudience(s string) bool {
+	return s == "" || s == DemoExternal || s == DemoInternal
 }
 
 // DemoFilter narrows a listing.

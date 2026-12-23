@@ -106,9 +106,13 @@ type DeckFilter struct {
 	SourceType string
 	Featured   *bool
 	IDs        []uuid.UUID // fetch a specific set (used to hydrate favourites/history)
-	Sort       DeckSort
-	Limit      int
-	Offset     int
+	// CreatedBy narrows to one account's own uploads. Set from the token by
+	// GET /me/decks and never from a query parameter: who added what is not
+	// something the public listing should answer.
+	CreatedBy *uuid.UUID
+	Sort      DeckSort
+	Limit     int
+	Offset    int
 }
 
 // DeckSort is the ordering applied to a listing. Kept as a closed set so a

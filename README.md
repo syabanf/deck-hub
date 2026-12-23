@@ -169,7 +169,7 @@ Eight migrations, applied with `make migrate-up`.
 | `000001_init` | `users`, `decks`, the seed admin |
 | `000002_seed_catalog` | ~23 source-based decks |
 | `000003_seed_demo_accounts` | editor + viewer demo accounts |
-| `000004_favorites` | "My Library", per user |
+| `000004_favorites` | "My List", per user |
 | `000005_deck_indexes` | `created_at` sort index + trigram search indexes |
 | `000006_seed_team_accounts` | the three `lead-*` accounts |
 | `000007_email_verification` | `email_verified_at` + hashed token table |
@@ -266,6 +266,7 @@ reorder between pages and a paging client silently skips or repeats them.
 | `POST` `PUT` `DELETE` | `/decks` · `/decks/{id}` | admin, editor |
 | `GET` | `/users` · `/users/{id}` | public |
 | `POST` `PUT` `DELETE` | `/users` · `/users/{id}` | admin |
+| `GET` | `/me/decks` | signed in |
 | `GET` `PUT` `DELETE` | `/favorites` · `/favorites/{deckId}` | signed in |
 | `GET` `PUT` `DELETE` | `/progress` · `/progress/{deckId}` | signed in |
 | `POST` | `/uploads` | admin, editor |

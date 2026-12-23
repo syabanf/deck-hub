@@ -4,7 +4,7 @@ import {
   PlusIcon,
   UserIcon,
   LogoutIcon,
-  BookmarkIcon,
+  UploadIcon,
   InfoIcon,
   PlayIcon,
 } from '../lib/icons.jsx'
@@ -15,8 +15,8 @@ import { useTaxonomy } from '../lib/taxonomy.jsx'
 // Sections of the app, as opposed to categories of deck. These are fixed:
 // there is no Master Data entry that could add or remove "Settings".
 const LEADING_ITEMS = [{ id: 'home', label: 'Home' }]
+const BROWSE_ITEMS = [{ id: 'industries', label: 'Industries' }]
 const TRAILING_ITEMS = [
-  { id: 'industries', label: 'Industries' },
   // Demo Center carries working credentials. Reaching it needs an account and
   // the shared PIN, both enforced by the API — this flag only keeps it out of
   // the navigation for anyone who could not use it.
@@ -24,7 +24,9 @@ const TRAILING_ITEMS = [
   // decks, it hands out credentials, and somebody who does not know it exists
   // will not go looking for it.
   { id: 'demos', label: 'Demo Center', requiresAccount: true, accent: true },
-  { id: 'mine', label: 'My Library' },
+  // What this person saved. Their own uploads are "My Library", in the
+  // account menu.
+  { id: 'mine', label: 'My List' },
   // Settings is reached from the account menu, which is where the rest of
   // "things about you and this install" already lives.
 ]
@@ -78,7 +80,7 @@ const useOverflow = (items, containerRef) => {
       if (!widths.length) return
 
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0
-      // Home, Industries, My Library and Settings are sections of the app, not
+      // Home, Industries, Demo Center and My List are sections of the app, not
       // categories. They stay put and their width comes off the budget first —
       // pushing Settings into a menu to make room for a category is the wrong
       // trade, and it is what the first version of this did.
@@ -177,7 +179,7 @@ const useNavItems = () => {
     () => categories.map((c) => ({ id: c.id, label: c.title })),
     [categories],
   )
-  return { leading: LEADING_ITEMS, categories: chips, trailing: TRAILING_ITEMS, chips }
+  return { leading: LEADING_ITEMS, categories: chips, browse: BROWSE_ITEMS, trailing: TRAILING_ITEMS, chips }
 }
 
 export default function Navbar({
@@ -191,7 +193,7 @@ export default function Navbar({
   activeCategory,
   onCategoryChange,
 }) {
-  const { leading, categories: navCategories, trailing: allTrailing, chips: chipItems } = useNavItems()
+  const { leading, categories: navCategories, browse, trailing: allTrailing, chips: chipItems } = useNavItems()
   const trailing = allTrailing.filter((i) => !i.requiresAccount || !!user)
   // Rendered on its own below lg, where the desktop nav is hidden entirely.
   const demoItem = trailing.find((i) => i.accent)
@@ -284,6 +286,18 @@ export default function Navbar({
             />
           ))}
 
+          {browse.map((item) => (
+            <NavLink
+              key={item.id}
+              item={item}
+              fixed
+              active={activeCategory === item.id}
+              onSelect={onCategoryChange}
+            />
+          ))}
+
+          {/* After Industries, so everything that browses the catalog reads as
+              one run and the menu holds what is left of it. */}
           {overflowItems.length > 0 && (
             <li className="relative shrink-0" ref={moreRef}>
               <button
@@ -487,7 +501,7 @@ function AccountMenu({ user, onLogout, onNavigate, onOpenTour, onStartDemo }) {
 
           {/* Links */}
           <div className="py-1">
-            <MenuItem icon={<BookmarkIcon size={16} />} label="My Library" onClick={() => go('mine')} />
+            <MenuItem icon={<UploadIcon size={16} />} label="My Library" onClick={() => go('uploads')} />
             <MenuItem icon={<UserIcon size={16} />} label="Settings" onClick={() => go('settings')} />
             <MenuItem
               icon={<InfoIcon size={16} />}

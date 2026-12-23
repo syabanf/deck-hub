@@ -43,9 +43,9 @@ const STEPS = [
   },
   {
     icon: (s) => <BookmarkIcon size={s} />,
-    kicker: 'My Library',
+    kicker: 'My List',
     title: 'Bookmark what matters.',
-    body: 'Tap the bookmark on any card to save it. Your favorites collect under “My Library” and follow your account, not the browser you happen to be on.',
+    body: 'Tap the bookmark on any card to save it. Your favorites collect under “My List” and follow your account, not the browser you happen to be on.',
   },
   {
     icon: (s) => <SearchIcon size={s} />,

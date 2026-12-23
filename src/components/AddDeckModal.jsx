@@ -605,8 +605,8 @@ export default function AddDeckModal({ onClose, onAdd }) {
                       {/* "My Library" used to sit here as value="mine". It is
                           not a category any list contains, so a deck filed
                           under it was reachable from no filter at all — and the
-                          API refuses it now. My Library is the favourites
-                          feature, which is a different thing entirely. */}
+                          API refuses it now. Saved decks are My List, the
+                          favourites feature, which is a different thing entirely. */}
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>{c.title}</option>
                       ))}

@@ -60,7 +60,6 @@ export default function ManagePage({
   // report the page size, not the catalog.
   const stats = useMemo(() => ({
     total: catalogStats?.total ?? 0,
-    mine: catalogStats?.byCategory?.mine ?? 0,
     featured: catalogStats?.featured ?? 0,
     totalViews: catalogStats?.totalViews ?? 0,
     byCategory: catalogStats?.byCategory ?? {},
@@ -100,10 +99,9 @@ export default function ManagePage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-8">
         <StatCard label="Total decks" value={stats.total} />
         <StatCard label="Featured" value={stats.featured} accent="#a78bfa" />
-        <StatCard label="My library" value={stats.mine} accent="#34d399" />
         <StatCard label="Total views" value={stats.totalViews.toLocaleString()} accent="#fbbf24" />
       </div>
 

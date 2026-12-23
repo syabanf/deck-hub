@@ -602,6 +602,36 @@ paths:
                       deckCount: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /me/decks:
+    get:
+      tags: [Profile]
+      summary: The decks this account added
+      description: |
+        "My Library" in the app: the caller's own uploads and nobody else's.
+        Decks added before `created_by` existed belong to nobody and never
+        appear here. For saved decks see `/favorites`.
+      parameters:
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, oldest, views, title], default: newest }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: A page of decks
+          headers:
+            X-Total-Count: { schema: { type: integer }, description: Total matches, ignoring paging }
+            X-Limit:       { schema: { type: integer }, description: Page size actually applied }
+            X-Offset:      { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Deck" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /me/password:
     put:
       tags: [Profile]
@@ -1664,6 +1694,13 @@ components:
         status:
           type: string
           description: Free text; whether the demo works today.
+        audience:
+          type: string
+          enum: ["", external, internal]
+          description: |
+            Who the demo is for; the app labels it "Category". Empty on demos
+            nobody has sorted yet. A label only: it does not limit who can
+            read the row.
         url:
           type: string
           description: |
@@ -1696,6 +1733,7 @@ components:
         category:    { type: string, maxLength: 500 }
         environment: { type: string, maxLength: 500 }
         status:      { type: string, maxLength: 500 }
+        audience:    { type: string, enum: ["", external, internal] }
         url:
           type: string
           maxLength: 500

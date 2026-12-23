@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 
@@ -18,6 +19,7 @@ type meUserUsecase interface {
 
 type meDeckUsecase interface {
 	CountByCreator(ctx context.Context, userID uuid.UUID) (int, error)
+	ListPage(ctx context.Context, f domain.DeckFilter) ([]*domain.Deck, int, error)
 }
 
 // MeHandler serves the signed-in account's own profile.
@@ -69,6 +71,32 @@ func (h *MeHandler) Get(w http.ResponseWriter, r *http.Request) {
 		userResponse: toUserResponse(user),
 		DeckCount:    count,
 	})
+}
+
+// Decks handles GET /me/decks — everything this account has added, newest
+// first. Paged through the same headers as GET /decks.
+func (h *MeHandler) Decks(w http.ResponseWriter, r *http.Request) {
+	id, err := meID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	q := r.URL.Query()
+	filter := domain.DeckFilter{
+		CreatedBy: &id,
+		Sort:      domain.ParseDeckSort(q.Get("sort")),
+		Limit:     atoiDefault(q.Get("limit"), 0),
+		Offset:    atoiDefault(q.Get("offset"), 0),
+	}
+	decks, total, err := h.decks.ListPage(r.Context(), filter)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("X-Total-Count", strconv.Itoa(total))
+	w.Header().Set("X-Limit", strconv.Itoa(clampedLimit(filter.Limit)))
+	w.Header().Set("X-Offset", strconv.Itoa(filter.Offset))
+	writeJSON(w, http.StatusOK, toDeckResponses(decks))
 }
 
 // ChangePassword handles PUT /me/password.

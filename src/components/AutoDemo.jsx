@@ -77,11 +77,11 @@ const STEPS = [
   },
   {
     id: 'favourite',
-    title: 'Save to My Library',
+    title: 'Save to My List',
     body: 'The bookmark button favourites a deck — the tour leaves yours untouched.',
     find: () =>
-      q('.hover-card.is-hovered [title="Add to My Library"]') ||
-      q('.hover-card.is-hovered [title="In My Library"]'),
+      q('.hover-card.is-hovered [title="Add to My List"]') ||
+      q('.hover-card.is-hovered [title="In My List"]'),
     hold: 3000,
     cleanup: unhoverCards,
   },
@@ -119,13 +119,13 @@ const STEPS = [
   },
   {
     id: 'library',
-    title: 'My Library',
+    title: 'My List',
     body: 'Everything you bookmark collects here, synced to your account.',
     prep: async () => {
       clearIndustryChip()
       await sleep(250)
     },
-    find: () => findNav('My Library', 'Library'),
+    find: () => findNav('My List'),
     action: 'click',
     hold: 2600,
   },

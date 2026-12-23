@@ -68,6 +68,11 @@ const swipeSections = (categoryIds) => [
 const HOME_ROW_LIMIT = 20
 const PAGE_SIZE = 50
 
+// One page of whatever the browse area is showing. My Library has its own
+// endpoint: whose uploads they are comes from the token, not from a parameter.
+const fetchPage = ({ uploads, ...query }, paging) =>
+  uploads ? api.listMyDecks(paging) : api.listDecks({ ...query, ...paging })
+
 // Merge freshly fetched decks into the working set, de-duped by id and with the
 // newest copy winning. Every screen reads from this one cache.
 const mergeById = (prev, incoming) => {
@@ -151,7 +156,7 @@ export default function App() {
   // The admin catalog table pages independently of the browse listings.
   const [adminFilters, setAdminFilters] = useState({ search: '', category: 'all', industry: 'all', source: 'all' })
   const [adminPage, setAdminPage] = useState({ key: null, ids: [], total: 0, loading: false })
-  // Ordered newest-first; the source of truth for "My Library".
+  // Ordered newest-first; the source of truth for "My List".
   const [favoriteIds, setFavoriteIds] = useState(() => loadLocalFavorites())
 
   const canEdit = !!user && (user.role === 'admin' || user.role === 'editor')
@@ -418,7 +423,7 @@ export default function App() {
     [topTenIds, byId],
   )
 
-  // Which listing the browse area is showing. My Library is excluded: it's
+  // Which listing the browse area is showing. My List is excluded: it's
   // driven by the favourites list, not by a catalog query.
   const pageQuery = useMemo(() => {
     if (query.trim()) return { search: query.trim(), industry: activeIndustry || undefined }
@@ -428,8 +433,11 @@ export default function App() {
     if (categories.some((c) => c.id === activeCategory)) {
       return { category: activeCategory }
     }
+    // The account's id is part of the key, so signing in as somebody else
+    // refetches instead of reusing the last person's list.
+    if (activeCategory === 'uploads') return { uploads: user?.id || user?.email }
     return null
-  }, [query, activeIndustry, activeCategory, categories])
+  }, [query, activeIndustry, activeCategory, categories, user])
 
   const pageKey = pageQuery ? JSON.stringify(pageQuery) : null
 
@@ -445,8 +453,7 @@ export default function App() {
     setPage({ key: pageKey, ids: [], total: 0, loading: true })
 
     const t = setTimeout(() => {
-      api
-        .listDecks({ ...pageQuery, limit: PAGE_SIZE, offset: 0 })
+      fetchPage(pageQuery, { limit: PAGE_SIZE, offset: 0 })
         .then((res) => {
           if (cancelled) return
           const fetched = normalizeDecks(res.data || [])
@@ -470,8 +477,7 @@ export default function App() {
   const loadMore = useCallback(() => {
     if (!pageQuery || page.loading || page.ids.length >= page.total) return
     setPage((p) => ({ ...p, loading: true }))
-    api
-      .listDecks({ ...pageQuery, limit: PAGE_SIZE, offset: page.ids.length })
+    fetchPage(pageQuery, { limit: PAGE_SIZE, offset: page.ids.length })
       .then((res) => {
         const fetched = normalizeDecks(res.data || [])
         setDecks((prev) => mergeById(prev, fetched))
@@ -583,8 +589,8 @@ export default function App() {
     [adminPage.ids, byId],
   )
 
-  // "My Library" is now the user's favorites, kept in favorite order.
-  const myLibrary = useMemo(
+  // "My List" is the user's favorites, kept in favorite order.
+  const myList = useMemo(
     () => favoriteIds.map((id) => byId.get(id)).filter(Boolean),
     [byId, favoriteIds],
   )
@@ -680,7 +686,7 @@ export default function App() {
 
   const handleDetails = (deck) => setDetailsDeck(deck)
 
-  // Toggle a deck in "My Library". Optimistic, with a revert on API failure.
+  // Toggle a deck in "My List". Optimistic, with a revert on API failure.
   const toggleFavorite = (deck) => {
     const id = deck.id
     const wasFav = favSet.has(id)
@@ -692,7 +698,7 @@ export default function App() {
       const call = wasFav ? api.removeFavorite(id) : api.addFavorite(id)
       call.catch((e) => {
         setFavoriteIds(prev) // revert
-        setToast(errorToast(e, { action: 'update My Library' }))
+        setToast(errorToast(e, { action: 'update My List' }))
       })
     } else {
       saveLocalFavorites(next)
@@ -707,11 +713,15 @@ export default function App() {
       setDecks((prev) => [nd, ...prev])
       setAdminPage((p) => ({ ...p, ids: [nd.id, ...p.ids], total: p.total + 1 }))
       refreshStats()
-      // Your own uploads go straight into My Library so they're easy to find.
-      if (!favSet.has(nd.id)) toggleFavorite(nd)
+      // My Library is a server listing, so an upload made while looking at it
+      // has to be put there by hand. My List is left alone: it holds what the
+      // person chose to save.
+      if (pageQuery?.uploads) {
+        setPage((p) => ({ ...p, ids: [nd.id, ...p.ids], total: p.total + 1 }))
+      }
       setToast({
         title: 'Added to the catalog',
-        message: `"${nd.title}" is live and saved to My Library.`,
+        message: `"${nd.title}" is live. Find it under My Library in your account menu.`,
         actionLabel: 'Open',
         onAction: () => handlePlay(nd),
       })
@@ -871,14 +881,14 @@ export default function App() {
   } else if (isDemos) {
     body = <DemoCenter canEdit={canEdit} onNotify={setToast} />
   } else if (showCategory) {
-    const isLibrary = activeCategory === 'mine'
+    const isMyList = activeCategory === 'mine'
     body = (
       <CategoryView
         categoryId={activeCategory}
-        decks={isLibrary ? myLibrary : pageDecks}
-        total={isLibrary ? myLibrary.length : page.total}
-        loading={isLibrary ? false : page.loading}
-        onLoadMore={isLibrary ? undefined : loadMore}
+        decks={isMyList ? myList : pageDecks}
+        total={isMyList ? myList.length : page.total}
+        loading={isMyList ? false : page.loading}
+        onLoadMore={isMyList ? undefined : loadMore}
         onPlay={handlePlay}
         onDetails={handleDetails}
         onRemove={canEdit ? handleRemove : undefined}
@@ -891,7 +901,7 @@ export default function App() {
     body = (
       <HomeRows
         continueWatching={continueWatching}
-        myLibrary={myLibrary}
+        myList={myList}
         byCategory={byCategory}
         mostViewed={mostViewed}
         onPlay={handlePlay}
@@ -1116,7 +1126,7 @@ function ErrorScreen({ error, onRetry, onSignOut }) {
 
 function HomeRows({
   continueWatching,
-  myLibrary,
+  myList,
   byCategory,
   mostViewed,
   onPlay,
@@ -1178,11 +1188,11 @@ function HomeRows({
         onCategoryClick={onCategoryNav}
       />
 
-      {myLibrary.length > 0 && (
+      {myList.length > 0 && (
         <Row
-          title="My Library"
+          title="My List"
           subtitle="Decks you've saved"
-          decks={myLibrary}
+          decks={myList}
           onPlay={onPlay}
           onDetails={onDetails}
           onRemove={onRemove}

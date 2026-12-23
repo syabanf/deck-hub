@@ -104,8 +104,8 @@ export default function DetailsModal({
               {onToggleFavorite && (
                 <button
                   onClick={onToggleFavorite}
-                  title={isFavorite ? 'In My Library' : 'Add to My Library'}
-                  aria-label={isFavorite ? 'Remove from My Library' : 'Add to My Library'}
+                  title={isFavorite ? 'In My List' : 'Add to My List'}
+                  aria-label={isFavorite ? 'Remove from My List' : 'Add to My List'}
                   className={`flex items-center justify-center w-12 h-12 rounded-full border-2 backdrop-blur transition-colors ${
                     isFavorite
                       ? 'bg-white/20 border-white text-white'

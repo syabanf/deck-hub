@@ -34,7 +34,6 @@ function CircleBtn({ children, onClick, title, filled = false, active = false })
 
 export default function Card({ deck, onPlay, onDetails, onRemove, onCategoryClick }) {
   const [hover, setHover] = useState(false)
-  const [liked, setLiked] = useState(false)
   const timer = useRef(null)
   const { favSet, toggle } = useFavorites()
   const isFav = favSet.has(deck.id)
@@ -88,16 +87,18 @@ export default function Card({ deck, onPlay, onDetails, onRemove, onCategoryClic
               <PlayIcon size={16} />
             </CircleBtn>
             <CircleBtn
-              title={isFav ? 'In My Library' : 'Add to My Library'}
+              title={isFav ? 'In My List' : 'Add to My List'}
               active={isFav}
               onClick={stop(() => toggle(deck))}
             >
               {isFav ? <BookmarkFilledIcon size={14} /> : <BookmarkIcon size={14} />}
             </CircleBtn>
+            {/* Liking and saving are one thing: both put the deck in My List.
+                This used to keep its own state, which nothing ever stored. */}
             <CircleBtn
-              title="Like"
-              active={liked}
-              onClick={stop(() => setLiked((v) => !v))}
+              title={isFav ? 'Liked' : 'Like'}
+              active={isFav}
+              onClick={stop(() => toggle(deck))}
             >
               <ThumbsUpIcon size={14} />
             </CircleBtn>

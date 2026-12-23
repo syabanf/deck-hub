@@ -1,0 +1,1 @@
+ALTER TABLE demos DROP COLUMN IF EXISTS audience;

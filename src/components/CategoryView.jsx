@@ -3,7 +3,7 @@ import DeckFilters, { useDeckFilters } from './DeckFilters.jsx'
 import LoadMore from './LoadMore.jsx'
 import { useFavorites } from '../lib/favoritesContext.jsx'
 import { useTaxonomy } from '../lib/taxonomy.jsx'
-import { PlayIcon, ChevronDown, TrashIcon, BookmarkIcon, BookmarkFilledIcon } from '../lib/icons.jsx'
+import { PlayIcon, ChevronDown, TrashIcon, BookmarkIcon, BookmarkFilledIcon, UploadIcon } from '../lib/icons.jsx'
 
 // Accent colours for the shelves that shipped with the app. Styling, not
 // content: the titles and the copy under them come from Master Data, so a
@@ -17,13 +17,20 @@ const ACCENTS = {
   strategy: '#f7971e',
   keynotes: '#cb2d3e',
   mine: '#11998e',
+  uploads: '#f7971e',
 }
 
-// My Library is not a taxonomy term — it is a view of what one person saved —
-// so its heading lives here rather than in the master lists.
-const LIBRARY = {
-  title: 'My Library',
-  description: 'Decks you have saved. Tap the bookmark on any deck to add it here.',
+// Neither of these is a taxonomy term — they are views of one person's own
+// decks — so their headings live here rather than in the master lists.
+const PERSONAL = {
+  mine: {
+    title: 'My List',
+    description: 'Decks you have saved. Tap the bookmark on any deck to add it here.',
+  },
+  uploads: {
+    title: 'My Library',
+    description: 'Everything you have uploaded with this account.',
+  },
 }
 
 function GridCard({ deck, onPlay, onDetails, onRemove, onCategoryClick }) {
@@ -59,8 +66,8 @@ function GridCard({ deck, onPlay, onDetails, onRemove, onCategoryClick }) {
             className={`flex items-center justify-center w-8 h-8 rounded-full border hover:scale-110 transition-[transform,background-color,border-color] duration-200 ease-out ${
               isFav ? 'bg-white/20 border-white text-white' : 'bg-black/40 border-white/40 hover:border-white'
             }`}
-            title={isFav ? 'In My Library' : 'Add to My Library'}
-            aria-label={isFav ? 'In My Library' : 'Add to My Library'}
+            title={isFav ? 'In My List' : 'Add to My List'}
+            aria-label={isFav ? 'In My List' : 'Add to My List'}
           >
             {isFav ? <BookmarkFilledIcon size={14} /> : <BookmarkIcon size={14} />}
           </button>
@@ -133,8 +140,8 @@ export default function CategoryView({
   // catalog does not hold.
   const term = categories.find((c) => c.id === categoryId)
   const meta =
-    categoryId === 'mine'
-      ? { ...LIBRARY, accent: ACCENTS.mine }
+    PERSONAL[categoryId]
+      ? { ...PERSONAL[categoryId], accent: ACCENTS[categoryId] }
       : {
           title: term?.title || 'Decks',
           description: term?.description || '',
@@ -151,7 +158,7 @@ export default function CategoryView({
           style={{ background: meta.accent }}
         />
         <div className="text-xs uppercase tracking-[0.3em] font-bold text-deck-muted mb-2">
-          Category
+          {PERSONAL[categoryId] ? 'Yours' : 'Category'}
         </div>
         <h1 className="text-4xl md:text-5xl font-black tracking-tight">{meta.title}</h1>
         {/* Nothing rendered when there is no description. An empty line of
@@ -162,7 +169,13 @@ export default function CategoryView({
       </div>
 
       {isEmpty ? (
-        <EmptyState categoryId={categoryId} />
+        // Asking the server is not the same as having nothing: without this the
+        // page says "empty" for as long as the request takes.
+        loading && categoryId === 'uploads' ? (
+          <p className="text-center py-20 text-deck-muted">Loading…</p>
+        ) : (
+          <EmptyState categoryId={categoryId} canEdit={canEdit} onAddClick={onAddClick} />
+        )
       ) : (
         <>
         <DeckFilters {...controls} />
@@ -196,17 +209,40 @@ export default function CategoryView({
   )
 }
 
-function EmptyState({ categoryId }) {
+function EmptyState({ categoryId, canEdit, onAddClick }) {
+  if (categoryId === 'uploads') {
+    return (
+      <div className="text-center py-20 max-w-md mx-auto">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-deck-card flex items-center justify-center text-white/50">
+          <UploadIcon size={26} />
+        </div>
+        <h3 className="text-xl font-bold mb-2">Nothing uploaded yet</h3>
+        <p className="text-deck-muted text-sm">
+          {canEdit
+            ? 'What you add with this account collects here. Older decks, added before the catalog recorded who uploaded them, are not listed.'
+            : 'Your account can view decks but not add them. An admin can change that.'}
+        </p>
+        {canEdit && (
+          <button
+            onClick={onAddClick}
+            className="mt-5 px-4 h-10 rounded-lg bg-deck-accent hover:bg-deck-accentDim font-bold text-sm transition-colors"
+          >
+            Add Content
+          </button>
+        )}
+      </div>
+    )
+  }
   if (categoryId === 'mine') {
     return (
       <div className="text-center py-20 max-w-md mx-auto">
         <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-deck-card flex items-center justify-center text-white/50">
           <BookmarkIcon size={26} />
         </div>
-        <h3 className="text-xl font-bold mb-2">My Library is empty</h3>
+        <h3 className="text-xl font-bold mb-2">My List is empty</h3>
         <p className="text-deck-muted text-sm">
           Save the decks you'll come back to. Hover any deck and tap the
-          bookmark, or open a deck and use “Add to My Library”.
+          bookmark, or open a deck and use “Add to My List”.
         </p>
       </div>
     )

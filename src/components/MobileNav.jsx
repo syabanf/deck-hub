@@ -13,7 +13,7 @@ const TABS = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
   { id: 'industries', label: 'Industries', Icon: GridIcon },
   { id: 'search', label: 'Search', Icon: SearchIcon },
-  { id: 'mine', label: 'Library', Icon: BookmarkIcon },
+  { id: 'mine', label: 'My List', Icon: BookmarkIcon },
   { id: 'settings', label: 'Settings', Icon: UserIcon },
 ]
 

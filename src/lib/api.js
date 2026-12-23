@@ -296,6 +296,9 @@ export const api = {
 
   // The signed-in account's own record. Any role; /users is the admin path.
   getMe: () => request('/me', { auth: true }),
+  // "My Library": what this account uploaded. Saved decks are listFavorites.
+  listMyDecks: ({ limit, offset = 0 }) =>
+    request(`/me/decks?limit=${limit}&offset=${offset}`, { auth: true, meta: true }),
   changePassword: (currentPassword, newPassword) =>
     request('/me/password', { method: 'PUT', body: { currentPassword, newPassword }, auth: true }),
 
@@ -324,7 +327,7 @@ export const api = {
   saveProgress: (deckId, currentSlide, totalSlides) =>
     request(`/progress/${deckId}`, { method: 'PUT', body: { currentSlide, totalSlides }, auth: true }),
 
-  // Favorites ("My Library") — always scoped to the signed-in user.
+  // Favorites ("My List") — always scoped to the signed-in user.
   listFavorites: () => request('/favorites', { auth: true }),
   addFavorite: (deckId) => request(`/favorites/${deckId}`, { method: 'PUT', auth: true }),
   removeFavorite: (deckId) => request(`/favorites/${deckId}`, { method: 'DELETE', auth: true }),

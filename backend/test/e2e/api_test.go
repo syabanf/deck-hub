@@ -1760,6 +1760,62 @@ func TestTaxonomy(t *testing.T) {
 	})
 }
 
+// TestMyDecks covers "My Library": one account's own uploads and nobody
+// else's.
+func TestMyDecks(t *testing.T) {
+	admin := adminToken(t)
+	const email, pass = "e2e-my-decks@wit.id", "mydecks12345"
+	status, raw := do(t, http.MethodPost, "/users", admin, map[string]any{
+		"name": "My Decks", "email": email, "password": pass, "role": "editor",
+	})
+	requireStatus(t, http.StatusCreated, status, raw)
+	var u struct {
+		ID string `json:"id"`
+	}
+	decode(t, raw, &u)
+	t.Cleanup(func() { do(t, http.MethodDelete, "/users/"+u.ID, admin, nil) })
+
+	status, raw = do(t, http.MethodPost, "/auth/login", "", map[string]string{"email": email, "password": pass})
+	requireStatus(t, http.StatusOK, status, raw)
+	var session struct {
+		Token string `json:"token"`
+	}
+	decode(t, raw, &session)
+
+	type deck struct {
+		ID string `json:"id"`
+	}
+	create := func(token, title string) string {
+		status, raw := do(t, http.MethodPost, "/decks", token, newDeckBody(title))
+		requireStatus(t, http.StatusCreated, status, raw)
+		var d deck
+		decode(t, raw, &d)
+		t.Cleanup(func() { do(t, http.MethodDelete, "/decks/"+d.ID, admin, nil) })
+		return d.ID
+	}
+	create(admin, "Somebody else's")
+	first := create(session.Token, "Mine, first")
+	second := create(session.Token, "Mine, second")
+
+	list := func(path string) []deck {
+		status, raw := do(t, http.MethodGet, path, session.Token, nil)
+		requireStatus(t, http.StatusOK, status, raw)
+		var out []deck
+		decode(t, raw, &out)
+		return out
+	}
+	if got := list("/me/decks"); len(got) != 2 || got[0].ID != second || got[1].ID != first {
+		t.Fatalf("my decks = %+v, want only my two, newest first", got)
+	}
+	// A full page is what makes the server run the count, so this covers it.
+	if got := list("/me/decks?limit=1&offset=1"); len(got) != 1 || got[0].ID != first {
+		t.Fatalf("second page = %+v, want the first upload", got)
+	}
+
+	status, raw = do(t, http.MethodGet, "/me/decks", "", nil)
+	requireStatus(t, http.StatusUnauthorized, status, raw)
+}
+
 // TestDemoCenter covers the gate in front of the credentials.
 //
 // The Demo Center hands out working sign-ins to other people's systems, so its
@@ -1826,6 +1882,35 @@ func TestDemoCenter(t *testing.T) {
 		status, raw = doWithHeaders(t, http.MethodPut, "/demos/"+created.ID, admin,
 			map[string]any{"category": "Edited"}, withPin(pin))
 		requireStatus(t, http.StatusOK, status, raw)
+	})
+
+	t.Run("audience is external, internal or undecided", func(t *testing.T) {
+		var demo struct {
+			ID       string `json:"id"`
+			Audience string `json:"audience"`
+		}
+		status, raw := doWithHeaders(t, http.MethodPost, "/demos", admin,
+			map[string]any{"name": "E2E Audience", "audience": "external"}, withPin(pin))
+		requireStatus(t, http.StatusCreated, status, raw)
+		decode(t, raw, &demo)
+		t.Cleanup(func() {
+			doWithHeaders(t, http.MethodDelete, "/demos/"+demo.ID, admin, nil, withPin(pin))
+		})
+
+		status, raw = doWithHeaders(t, http.MethodPut, "/demos/"+demo.ID, admin,
+			map[string]any{"audience": "internal"}, withPin(pin))
+		requireStatus(t, http.StatusOK, status, raw)
+		// Read back, so this proves the column and not just the response.
+		status, raw = doWithHeaders(t, http.MethodGet, "/demos/"+demo.ID, admin, nil, withPin(pin))
+		requireStatus(t, http.StatusOK, status, raw)
+		decode(t, raw, &demo)
+		if demo.Audience != "internal" {
+			t.Fatalf("audience = %q, want internal", demo.Audience)
+		}
+
+		status, raw = doWithHeaders(t, http.MethodPut, "/demos/"+demo.ID, admin,
+			map[string]any{"audience": "partners"}, withPin(pin))
+		requireStatus(t, http.StatusBadRequest, status, raw)
 	})
 
 	t.Run("a URL is stored as something a browser can follow", func(t *testing.T) {

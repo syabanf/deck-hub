@@ -204,6 +204,11 @@ func (r *DeckRepository) List(ctx context.Context, f domain.DeckFilter) ([]*doma
 		args = append(args, *f.Featured)
 		i++
 	}
+	if f.CreatedBy != nil {
+		conds = append(conds, fmt.Sprintf("created_by = $%d", i))
+		args = append(args, *f.CreatedBy)
+		i++
+	}
 	if len(f.IDs) > 0 {
 		conds = append(conds, fmt.Sprintf("id = ANY($%d)", i))
 		args = append(args, f.IDs)
@@ -347,6 +352,11 @@ func (r *DeckRepository) Count(ctx context.Context, f domain.DeckFilter) (int, e
 	if f.Featured != nil {
 		conds = append(conds, fmt.Sprintf("featured = $%d", i))
 		args = append(args, *f.Featured)
+		i++
+	}
+	if f.CreatedBy != nil {
+		conds = append(conds, fmt.Sprintf("created_by = $%d", i))
+		args = append(args, *f.CreatedBy)
 		i++
 	}
 	if len(f.IDs) > 0 {

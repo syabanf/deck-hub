@@ -305,6 +305,7 @@ type demoResponse struct {
 	Category    string    `json:"category"`
 	Environment string    `json:"environment"`
 	Status      string    `json:"status"`
+	Audience    string    `json:"audience"`
 	URL         string    `json:"url"`
 	Username    string    `json:"username"`
 	Password    string    `json:"password"`
@@ -322,6 +323,7 @@ func toDemoResponse(d *domain.Demo) demoResponse {
 		Category:    d.Category,
 		Environment: d.Environment,
 		Status:      d.Status,
+		Audience:    d.Audience,
 		URL:         d.URL,
 		Username:    d.Username,
 		Password:    d.Password,
@@ -346,6 +348,7 @@ type createDemoRequest struct {
 	Category    string `json:"category"`
 	Environment string `json:"environment"`
 	Status      string `json:"status"`
+	Audience    string `json:"audience"`
 	URL         string `json:"url"`
 	Username    string `json:"username"`
 	Password    string `json:"password"`
@@ -360,6 +363,7 @@ type updateDemoRequest struct {
 	Category    *string `json:"category"`
 	Environment *string `json:"environment"`
 	Status      *string `json:"status"`
+	Audience    *string `json:"audience"`
 	URL         *string `json:"url"`
 	Username    *string `json:"username"`
 	Password    *string `json:"password"`

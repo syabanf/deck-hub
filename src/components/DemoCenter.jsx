@@ -9,7 +9,7 @@ import { PlusIcon, TrashIcon, SearchIcon } from '../lib/icons.jsx'
 
 const blank = {
   name: '', category: '', url: '', username: '', password: '',
-  notes: '', environment: '', status: '',
+  notes: '', environment: '', status: '', audience: '',
 }
 
 const ENVIRONMENT_COLOR = {
@@ -19,6 +19,13 @@ const ENVIRONMENT_COLOR = {
   Development: '#60a5fa',
 }
 
+// The only two there are. `demo.category` is something else — the area of work,
+// free text — and is labelled "Area" here so the two cannot be mistaken.
+const AUDIENCES = [
+  { id: 'external', label: 'External', color: '#34d399' },
+  { id: 'internal', label: 'Internal', color: '#fbbf24' },
+]
+
 // The credentials for WIT's own product demos, with one click to copy each
 // field into whatever form is asking for it.
 export default function DemoCenter({ canEdit = false, onNotify }) {
@@ -27,6 +34,7 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
   const [pinError, setPinError] = useState(null)
   const [demos, setDemos] = useState([])
   const [search, setSearch] = useState('')
+  const [audience, setAudience] = useState('') // '' is all
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -88,13 +96,14 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
   // the search is worth.
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return demos
-    return demos.filter((d) =>
+    const inAudience = audience ? demos.filter((d) => d.audience === audience) : demos
+    if (!q) return inAudience
+    return inAudience.filter((d) =>
       [d.name, d.category, d.username, d.notes, d.environment].some((v) =>
         (v || '').toLowerCase().includes(q),
       ),
     )
-  }, [demos, search])
+  }, [demos, search, audience])
 
   const startNew = () => {
     setDraft(blank)
@@ -106,7 +115,7 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
     setDraft({
       name: d.name, category: d.category, url: d.url,
       username: d.username, password: d.password, notes: d.notes,
-      environment: d.environment, status: d.status,
+      environment: d.environment, status: d.status, audience: d.audience || '',
     })
     setEditing(d.id)
     setError(null)
@@ -215,6 +224,25 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
             className={`${field} pl-9`}
           />
         </div>
+        <div className="flex gap-1.5" role="group" aria-label="Category">
+          {[{ id: '', label: 'All' }, ...AUDIENCES].map((a) => (
+            <button
+              key={a.id}
+              onClick={() => setAudience(a.id)}
+              aria-pressed={audience === a.id}
+              className={`px-3 h-10 rounded-lg text-sm font-semibold border transition-colors ${
+                audience === a.id
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/5 border-white/10 text-white/75 hover:border-white/30'
+              }`}
+            >
+              {a.label}{' '}
+              <span className="opacity-60 tabular-nums">
+                {a.id ? demos.filter((d) => d.audience === a.id).length : demos.length}
+              </span>
+            </button>
+          ))}
+        </div>
         {canEdit && (
           <button
             onClick={startNew}
@@ -236,7 +264,7 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
         <form onSubmit={save} className="mb-6 rounded-xl bg-deck-card border border-deck-border p-5">
           <h3 className="font-bold mb-4">{editing === 'new' ? 'Add a demo' : 'Edit this demo'}</h3>
           <div className="grid md:grid-cols-2 gap-3">
-            <Labelled label="Name" hint="What people will look for.">
+            <Labelled label="Name" className="md:col-span-2" hint="What people will look for.">
               <input
                 autoFocus
                 value={draft.name}
@@ -246,7 +274,20 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
                 required
               />
             </Labelled>
-            <Labelled label="Category">
+            <Labelled label="Category" hint="Who this demo may be shown to.">
+              <select
+                value={draft.audience}
+                onChange={(e) => setDraft({ ...draft, audience: e.target.value })}
+                className={field}
+                required
+              >
+                <option value="" disabled>Choose one</option>
+                {AUDIENCES.map((a) => (
+                  <option key={a.id} value={a.id}>{a.label}</option>
+                ))}
+              </select>
+            </Labelled>
+            <Labelled label="Area" hint="The kind of work it shows.">
               <input
                 value={draft.category}
                 onChange={(e) => setDraft({ ...draft, category: e.target.value })}
@@ -331,7 +372,7 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
           <p className="font-semibold">{demos.length ? 'Nothing matches that' : 'No demos yet'}</p>
           <p className="text-sm text-deck-muted mt-1">
             {demos.length
-              ? 'Try a different word.'
+              ? 'Try a different word or category.'
               : canEdit
                 ? 'Add the first one and it will show up here for the whole team.'
                 : 'An admin or editor can add them.'}
@@ -366,15 +407,42 @@ export default function DemoCenter({ canEdit = false, onNotify }) {
 }
 
 function DemoCard({ demo, canEdit, onEdit, onToggle, onAskDelete, onDelete, onCancelDelete, confirming, onNotify }) {
+  const audience = AUDIENCES.find((a) => a.id === demo.audience)
   return (
     // min-w-0: a grid item defaults to min-width:auto, so a long unbreakable
     // URL stops the card shrinking and it grows past the column — on a phone
     // that meant a 505px card in a 327px grid, running off the screen.
-    <div className={`min-w-0 rounded-xl bg-deck-card border p-4 flex flex-col gap-3 ${demo.active ? 'border-deck-border' : 'border-amber-500/25 bg-amber-500/[0.03]'}`}>
+    //
+    // The tint says external or internal at a glance and is kept faint on
+    // purpose: the badge carries the meaning. A retired demo is dimmed rather
+    // than coloured, since its old amber is now what internal looks like.
+    <div
+      className={`min-w-0 rounded-xl bg-deck-card border border-deck-border p-4 flex flex-col gap-3 ${demo.active ? '' : 'opacity-60'}`}
+      style={
+        audience && {
+          backgroundImage: `linear-gradient(${audience.color}0d, ${audience.color}0d)`,
+          borderColor: `${audience.color}2e`,
+        }
+      }
+    >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="font-bold truncate">{demo.name}</div>
           <div className="flex flex-wrap items-center gap-1.5 mt-1">
+            {audience ? (
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                style={{ background: `${audience.color}25`, color: audience.color }}
+              >
+                {audience.label}
+              </span>
+            ) : (
+              canEdit && (
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/5 text-white/50">
+                  No category
+                </span>
+              )
+            )}
             {demo.category && (
               <span className="text-xs text-deck-muted truncate">{demo.category}</span>
             )}

@@ -73,6 +73,7 @@ type DemoInput struct {
 	URL         string
 	Environment string
 	Status      string
+	Audience    string
 	Username    string
 	Password    string
 	Notes       string
@@ -88,6 +89,7 @@ type UpdateDemoInput struct {
 	URL         *string
 	Environment *string
 	Status      *string
+	Audience    *string
 	Username    *string
 	Password    *string
 	Notes       *string
@@ -111,6 +113,11 @@ func (uc *DemoUsecase) Create(ctx context.Context, in DemoInput) (*domain.Demo, 
 		return nil, fmt.Errorf("%w: name is required", domain.ErrInvalidInput)
 	}
 	if err := checkDemoLengths(in.Name, in.Category, in.URL, in.Username, in.Password); err != nil {
+		return nil, err
+	}
+
+	audience, err := demoAudience(in.Audience)
+	if err != nil {
 		return nil, err
 	}
 
@@ -145,6 +152,7 @@ func (uc *DemoUsecase) Create(ctx context.Context, in DemoInput) (*domain.Demo, 
 		Category:    strings.TrimSpace(in.Category),
 		Environment: strings.TrimSpace(in.Environment),
 		Status:      strings.TrimSpace(in.Status),
+		Audience:    audience,
 		URL:         link,
 		Username:    in.Username,
 		// Not trimmed. A password can legitimately start or end with a space,
@@ -186,6 +194,13 @@ func (uc *DemoUsecase) Update(ctx context.Context, id uuid.UUID, in UpdateDemoIn
 	if in.Status != nil {
 		d.Status = strings.TrimSpace(*in.Status)
 	}
+	if in.Audience != nil {
+		audience, err := demoAudience(*in.Audience)
+		if err != nil {
+			return nil, err
+		}
+		d.Audience = audience
+	}
 	if in.URL != nil {
 		link, err := normalizeLink("the demo URL", *in.URL)
 		if err != nil {
@@ -221,6 +236,16 @@ func (uc *DemoUsecase) Update(ctx context.Context, id uuid.UUID, in UpdateDemoIn
 
 func (uc *DemoUsecase) Delete(ctx context.Context, id uuid.UUID) error {
 	return uc.repo.Delete(ctx, id)
+}
+
+// demoAudience normalises an audience and refuses anything off the list: a
+// typo here would put a demo in neither group.
+func demoAudience(s string) (string, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if !domain.ValidDemoAudience(s) {
+		return "", fmt.Errorf("%w: audience must be external or internal", domain.ErrInvalidInput)
+	}
+	return s, nil
 }
 
 // checkDemoLengths keeps a paste accident out of the database. Notes are left

@@ -9,7 +9,7 @@ const CATEGORY_LABELS = {
   engineering: 'Engineering & AI',
   strategy: 'Startup Strategy',
   keynotes: 'Keynote',
-  mine: 'My Library',
+  mine: 'My List',
 }
 
 const heroImage = (deck) => {
