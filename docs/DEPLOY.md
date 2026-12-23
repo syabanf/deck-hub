@@ -422,13 +422,18 @@ one failed call and a retry succeeds.
 ## Rolling back
 
 The images are immutable and every one CI built is still in the registry, so a
-rollback is choosing an older tag:
+rollback is choosing an older tag. Start only the two application containers:
 
 ```bash
 $EDITOR .env    # IMAGE_TAG=0.1.0, the version that was working
-docker compose -f docker-compose.ghcr.yml pull
-docker compose -f docker-compose.ghcr.yml up -d
+docker compose -f docker-compose.ghcr.yml pull backend frontend
+docker compose -f docker-compose.ghcr.yml up -d --no-deps backend frontend
 ```
+
+`--no-deps` matters whenever the release being backed out of had a migration.
+Without it `migrate` runs from the older image, finds the database at a version
+it has no file for, and exits with `no migration found for version N` — and the
+backend, which waits for it to succeed, never starts.
 
 **This rolls back the code, not the database.** `golang-migrate` has already
 applied the newer migrations and nothing here undoes them. An older backend
