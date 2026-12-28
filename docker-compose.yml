@@ -7,6 +7,9 @@ services:
         VITE_API_URL: /api
     ports:
       - "${APP_PORT:-8080}:8080"
+    environment:
+      # Origin of W System OS, allowed to show this app in a window. Empty: none.
+      WSYSTEM_OS_ORIGIN: ${WSYSTEM_OS_ORIGIN:-}
     depends_on:
       backend:
         condition: service_healthy
@@ -52,12 +55,19 @@ services:
       AUTH_RATE_ACCOUNT: ${AUTH_RATE_ACCOUNT:-5}
       UPLOAD_DIR: /app/uploads
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+      # W System sign-in: all four, or none to leave it off.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
     volumes:
       - uploads_data:/app/uploads
     depends_on:
       migrate:
         condition: service_completed_successfully
     networks:
+      # public is for outbound calls (W System, SMTP); nothing is published.
+      - public
       - private
     restart: unless-stopped
     security_opt:

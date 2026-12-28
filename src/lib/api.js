@@ -57,7 +57,7 @@ async function fetchWithTimeout(url, options, ms) {
 const transient = (err) =>
   err?.code === 'network' || err?.code === 'timeout' || (err?.status >= 500 && err?.status < 600)
 
-async function request(path, { method = 'GET', body, auth = false, retries, meta = false, headers: extra } = {}) {
+async function request(path, { method = 'GET', body, auth = false, retries, meta = false, headers: extra, credentials } = {}) {
   const headers = { ...extra }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (auth) {
@@ -80,7 +80,7 @@ async function request(path, { method = 'GET', body, auth = false, retries, meta
     try {
       const res = await fetchWithTimeout(
         `${BASE}${path}`,
-        {
+        { credentials,
           method,
           headers,
           body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -198,6 +198,12 @@ export async function uploadFile(file) {
 const demoPin = (pin) => (pin ? { 'X-Demo-Pin': pin } : {})
 
 export const api = {
+  // W System single sign-on. Start is a full-page navigation; the session call
+  // collects the token, identified by the HttpOnly cookie the callback set.
+  ssoStartUrl: `${BASE}/auth/wsystem`,
+  ssoStatus: () => request('/auth/wsystem/status'),
+  ssoSession: () => request('/auth/wsystem/session', { method: 'POST', credentials: 'include' }),
+
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: { email, password } }),
 

@@ -52,6 +52,12 @@ type Config struct {
 	SMTPPassword string
 	SMTPFrom     string
 
+	// Single sign-on against W System. All four set, or all four empty.
+	OIDCIssuer       string
+	OIDCClientID     string
+	OIDCClientSecret string
+	OIDCRedirectURI  string
+
 	// Auth rate limits, per minute. Defaults suit a public deployment where each
 	// visitor has their own address. An office behind one NAT shares an IP, so
 	// AuthRateIP may need raising; a test suite signing in repeatedly needs it
@@ -90,6 +96,11 @@ func Load() (*Config, error) {
 		SMTPUsername: getEnv("SMTP_USERNAME", ""),
 		SMTPPassword: getEnv("SMTP_PASSWORD", ""),
 		SMTPFrom:     getEnv("SMTP_FROM", "WIT <no-reply@wit.id>"),
+
+		OIDCIssuer:       strings.TrimRight(getEnv("OIDC_ISSUER", ""), "/"),
+		OIDCClientID:     getEnv("OIDC_CLIENT_ID", ""),
+		OIDCClientSecret: getEnv("OIDC_CLIENT_SECRET", ""),
+		OIDCRedirectURI:  getEnv("OIDC_REDIRECT_URI", ""),
 
 		AuthRateIP:      atoiDefault(getEnv("AUTH_RATE_IP", "10"), 10),
 		AuthRateAccount: atoiDefault(getEnv("AUTH_RATE_ACCOUNT", "5"), 5),
@@ -132,6 +143,23 @@ func Load() (*Config, error) {
 	if len(cfg.JWTSecret) < minJWTSecret {
 		return nil, fmt.Errorf("JWT_SECRET is too short (%d characters): use at least %d, e.g. `openssl rand -base64 48`",
 			len(cfg.JWTSecret), minJWTSecret)
+	}
+
+	// Half a configuration is a mistake to report now, not at first sign-in.
+	var missing []string
+	oidcVars := []struct{ name, value string }{
+		{"OIDC_ISSUER", cfg.OIDCIssuer},
+		{"OIDC_CLIENT_ID", cfg.OIDCClientID},
+		{"OIDC_CLIENT_SECRET", cfg.OIDCClientSecret},
+		{"OIDC_REDIRECT_URI", cfg.OIDCRedirectURI},
+	}
+	for _, v := range oidcVars {
+		if v.value == "" {
+			missing = append(missing, v.name)
+		}
+	}
+	if len(missing) > 0 && len(missing) < len(oidcVars) {
+		return nil, fmt.Errorf("W System SSO is partly configured; also set %s", strings.Join(missing, ", "))
 	}
 
 	return cfg, nil

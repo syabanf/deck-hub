@@ -168,6 +168,8 @@ up() {
     sed -e "s|listen 8080;|listen 127.0.0.1:$WEB_PORT;|" \
         -e "s|root /usr/share/nginx/html;|root \"$ROOT/dist\";|" \
         -e "s|proxy_pass http://backend:8080/;|proxy_pass http://127.0.0.1:$API_PORT/;|" \
+        -e "s|proxy_pass http://backend:8080;|proxy_pass http://127.0.0.1:$API_PORT;|" \
+        -e "s|\${WSYSTEM_OS_ORIGIN}|${WSYSTEM_OS_ORIGIN:-}|g" \
         "$ROOT/nginx.conf" | sed 's/^/  /'
     echo "}"
   } >"$RUN/nginx.conf"

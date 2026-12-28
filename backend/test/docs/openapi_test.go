@@ -75,6 +75,7 @@ func mountedRoutes(t *testing.T) map[string]bool {
 		Auth:     httpdelivery.NewAuthHandler(nil, nil),
 		Register: httpdelivery.NewRegistrationHandler(nil, nil),
 		Users:    httpdelivery.NewUserHandler(nil),
+		WSystem:  httpdelivery.NewWSystemHandler(httpdelivery.OIDCConfig{}, "", "", nil, nil, nil),
 		Decks:    httpdelivery.NewDeckHandler(nil),
 		Taxonomy: httpdelivery.NewTaxonomyHandler(nil),
 		Settings: httpdelivery.NewSettingsHandler(nil),

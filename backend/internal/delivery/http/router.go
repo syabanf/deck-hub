@@ -20,6 +20,8 @@ type RouterDeps struct {
 	Auth     *AuthHandler
 	Register *RegistrationHandler
 	Users    *UserHandler
+	// WSystem is single sign-on. Nil leaves it unmounted.
+	WSystem  *WSystemHandler
 	Decks    *DeckHandler
 	Taxonomy *TaxonomyHandler
 	Settings *SettingsHandler
@@ -97,6 +99,9 @@ func downloadName(raw string) string {
 // keys, is answered cheaply instead of costing a database lookup each time.
 const apiKeyAttemptsPerMinute = 30
 
+// ssoAttemptsPerMinute is per address, across the four SSO routes.
+const ssoAttemptsPerMinute = 120
+
 // NewRouter builds the chi router with middleware and all mounted routes.
 func NewRouter(d RouterDeps) http.Handler {
 	r := chi.NewRouter()
@@ -165,14 +170,29 @@ func NewRouter(d RouterDeps) http.Handler {
 	// Self-service sign-up is mounted only when a registration handler is
 	// supplied, so a deployment can leave it off entirely.
 	r.Route("/auth", func(r chi.Router) {
-		r.Use(RateLimit(ipLimiter, ByIP))
-		r.Use(RateLimit(accountLimiter, ByEmail))
+		r.Group(func(r chi.Router) {
+			r.Use(RateLimit(ipLimiter, ByIP))
+			r.Use(RateLimit(accountLimiter, ByEmail))
 
-		r.Post("/login", d.Auth.Login)
-		if d.Register != nil {
-			r.Post("/register", d.Register.Register)
-			r.Post("/verify", d.Register.Verify)
-			r.Post("/resend-verification", d.Register.Resend)
+			r.Post("/login", d.Auth.Login)
+			if d.Register != nil {
+				r.Post("/register", d.Register.Register)
+				r.Post("/verify", d.Register.Verify)
+				r.Post("/resend-verification", d.Register.Resend)
+			}
+		})
+
+		// SSO has no password to guess, and a whole office may arrive from one
+		// address, so it gets a roomier bucket of its own.
+		if d.WSystem != nil {
+			ssoLimiter := NewRateLimiter(ssoAttemptsPerMinute, time.Minute)
+			r.Group(func(r chi.Router) {
+				r.Use(RateLimit(ssoLimiter, ByIP))
+				r.Get("/wsystem", d.WSystem.Start)
+				r.Get("/wsystem/callback", d.WSystem.Callback)
+				r.Get("/wsystem/status", d.WSystem.Status)
+				r.Post("/wsystem/session", d.WSystem.Session)
+			})
 		}
 	})
 
