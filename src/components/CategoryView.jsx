@@ -220,6 +220,7 @@ export default function CategoryView({
               <TopTenRow
                 title="Winning Product"
                 decks={winners}
+                onPlay={onPlay}
                 onDetails={onDetails}
                 onCategoryClick={onCategoryClick}
                 gutter="px-6 md:px-12"

@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
-import Cover from './Cover.jsx'
+import Card from './Card.jsx'
 import { smoothScrollBy, attachScrollCancel } from '../lib/scroll.js'
 import { ChevronLeft, ChevronRight } from '../lib/icons.jsx'
 
@@ -10,6 +10,7 @@ export default function TopTenRow({
   title,
   subtitle,
   decks,
+  onPlay,
   onDetails,
   onTitleClick,
   onCategoryClick,
@@ -49,62 +50,67 @@ export default function TopTenRow({
 
   if (!decks || decks.length === 0) return null
   const top = decks.slice(0, 10)
+  const badge = (
+    <span className="text-xs uppercase tracking-widest font-bold text-deck-accent whitespace-nowrap">
+      Top 10
+    </span>
+  )
 
   return (
-    <section className="mb-12 group/row">
-      <div className={`${gutter} mb-3 flex items-baseline gap-3`}>
+    <section className="mb-8 group/row">
+      <div className={`${gutter} mb-2 flex items-baseline gap-3`}>
         {onTitleClick ? (
           <button
             onClick={onTitleClick}
-            className="group/title inline-flex items-baseline gap-2 hover:text-white"
+            className="group/title inline-flex items-baseline gap-3 text-left hover:text-white"
           >
             <h2 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h2>
-            <span className="text-sm text-deck-accent font-bold opacity-0 -translate-x-1 group-hover/title:opacity-100 group-hover/title:translate-x-0 transition-[opacity,transform] duration-200 ease-out">
+            {/* Before the hover hint, which holds its space while invisible. */}
+            {badge}
+            <span className="hidden sm:inline text-sm text-deck-accent font-bold opacity-0 -translate-x-1 group-hover/title:opacity-100 group-hover/title:translate-x-0 transition-[opacity,transform] duration-200 ease-out">
               Explore all ›
             </span>
           </button>
         ) : (
           <h2 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h2>
         )}
-        <span className="text-xs uppercase tracking-widest font-bold text-deck-accent">
-          Top 10
-        </span>
+        {!onTitleClick && badge}
       </div>
       {subtitle && (
-        <p className={`${gutter} text-sm text-deck-muted mb-3 -mt-2`}>{subtitle}</p>
+        <p className={`${gutter} text-sm text-deck-muted mb-2 -mt-1`}>{subtitle}</p>
       )}
 
       <div className="relative">
         <div
           ref={scrollerRef}
-          className={`flex gap-4 ${gutter} pt-4 pb-10 overflow-x-auto no-scrollbar scroll-snap-x`}
+          className={`flex gap-4 md:gap-6 ${gutter} pt-6 pb-10 overflow-x-auto no-scrollbar scroll-snap-x`}
         >
           {top.map((deck, i) => (
-            <div
-              key={deck.id}
-              className="group/ten relative flex items-end flex-shrink-0 cursor-pointer card-tilt min-w-[248px] sm:min-w-[320px] md:min-w-[380px]"
-              onClick={() => onDetails(deck)}
-            >
-              {/* Giant rank numeral on the left, outlined. */}
+            <div key={deck.id} className="group/ten relative flex items-end flex-shrink-0">
+              {/* Rank numeral, outlined and as tall as the card. The box is
+                  narrower than the digit, so every card starts the same
+                  distance from its neighbour and covers the digit's right
+                  edge. Two digits get a wider box. */}
               <div
-                className="select-none font-black leading-[0.75] text-deck-bg pointer-events-none transition-transform duration-300 ease-out group-hover/ten:-translate-x-1 text-[150px] sm:text-[200px] md:text-[250px] -mr-8 sm:-mr-11 md:-mr-[54px]"
+                aria-hidden="true"
+                onClick={() => onDetails(deck)}
+                className={`shrink-0 mb-[3px] md:mb-[4px] select-none cursor-pointer whitespace-nowrap font-black leading-[0.73] tracking-[-0.06em] text-deck-bg transition-transform duration-300 ease-out group-hover/ten:-translate-x-1 text-[148px] sm:text-[190px] md:text-[242px] ${
+                  i < 9 ? 'w-[62px] sm:w-[80px] md:w-[104px]' : 'w-[132px] sm:w-[170px] md:w-[218px]'
+                }`}
                 style={{
                   // Stroke first, fill on top: the font builds some digits from
                   // overlapping outlines, and drawn the other way round the
                   // overlap shows as a stray star inside the 2. The fill hides
                   // the inner half, hence twice the width.
-                  WebkitTextStroke: '6px #55555f',
+                  WebkitTextStroke: '5px #50505a',
                   paintOrder: 'stroke fill',
-                  zIndex: 0,
                 }}
               >
                 {i + 1}
               </div>
-              {/* shrink-0: "10" is two digits wide and used to squeeze its own
-                  cover. On phones the cover is too short for badges and a
-                  two-line title, so the badges go and the caption takes the room. */}
-              <div className="relative z-10 shrink-0 max-sm:[&_.cover-badges]:hidden max-sm:[&_.cover-caption]:max-h-full aspect-deck w-[150px] sm:w-[190px] md:w-[220px] rounded-md overflow-hidden ring-1 ring-deck-border shadow-2xl transition-shadow duration-300 group-hover/ten:ring-white/30">
-                <Cover deck={deck} sizeClass="text-xs" onCategoryClick={onCategoryClick} />
+              {/* The same card as every other row, so the sizes always match. */}
+              <div className="relative z-10 hover:z-20">
+                <Card deck={deck} onPlay={onPlay} onDetails={onDetails} onCategoryClick={onCategoryClick} />
               </div>
             </div>
           ))}
@@ -113,7 +119,7 @@ export default function TopTenRow({
         {canPrev && (
           <button
             onClick={() => scrollBy(-1)}
-            className="hidden md:flex absolute left-0 top-4 bottom-10 w-14 items-center justify-start pl-2 row-arrow-fade-left opacity-0 group-hover/row:opacity-100 transition-opacity z-20"
+            className="hidden md:flex absolute left-0 top-6 bottom-10 w-14 items-center justify-start pl-2 row-arrow-fade-left opacity-0 group-hover/row:opacity-100 transition-opacity z-20"
             aria-label="Scroll left"
           >
             <span className="flex items-center justify-center w-9 h-9 rounded-full bg-black/60 hover:bg-black/90 hover:scale-110 transition-[transform,background-color] duration-200 ease-out">
@@ -124,7 +130,7 @@ export default function TopTenRow({
         {canNext && (
           <button
             onClick={() => scrollBy(1)}
-            className="hidden md:flex absolute right-0 top-4 bottom-10 w-14 items-center justify-end pr-2 row-arrow-fade opacity-0 group-hover/row:opacity-100 transition-opacity z-20"
+            className="hidden md:flex absolute right-0 top-6 bottom-10 w-14 items-center justify-end pr-2 row-arrow-fade opacity-0 group-hover/row:opacity-100 transition-opacity z-20"
             aria-label="Scroll right"
           >
             <span className="flex items-center justify-center w-9 h-9 rounded-full bg-black/60 hover:bg-black/90 hover:scale-110 transition-[transform,background-color] duration-200 ease-out">
