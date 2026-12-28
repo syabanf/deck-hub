@@ -283,6 +283,28 @@ search for `%` matched everything.
 
 ---
 
+## W System sign-in
+
+Optional single sign-on (OpenID Connect, authorization code + PKCE) next to the
+password form. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and
+`OIDC_REDIRECT_URI` (all four, or none).
+
+| In W System | Value |
+| --- | --- |
+| Launch URL | `https://<app-host>/auth/wsystem` |
+| Redirect URI | `https://<app-host>/auth/wsystem/callback` |
+| Open in W System OS | Window, with `WSYSTEM_OS_ORIGIN` set on the frontend |
+
+- Accounts are matched on the id_token `sub`. On first sign-in an existing
+  account with the same verified email is linked; otherwise a `viewer` is
+  created. Roles and suspension are still managed here.
+- Opening in a window needs this app on the same site as W System.
+- W System deactivating someone stops SSO, not a password they already have
+  here or a token already issued (`JWT_TTL`). Suspend the account for that.
+- Behind the Compose nginx the redirect URI is at the site root. For local
+  development it is `http://localhost:<APP_PORT>/auth/wsystem/callback`, with
+  `APP_BASE_URL` pointing at the Vite server.
+
 ## Uploads
 
 `multipart/form-data`, one `file` part, capped at 25 MB (`MAX_UPLOAD_MB`).

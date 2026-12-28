@@ -147,7 +147,18 @@ func run() error {
 		return string(u.Role), true
 	})
 
+	wsystem := httpdelivery.NewWSystemHandler(httpdelivery.OIDCConfig{
+		Issuer:       cfg.OIDCIssuer,
+		ClientID:     cfg.OIDCClientID,
+		ClientSecret: cfg.OIDCClientSecret,
+		RedirectURI:  cfg.OIDCRedirectURI,
+	}, cfg.AppBaseURL, cfg.JWTSecret, usecase.NewSSOUsecase(userRepo), userUC, tokens)
+	if cfg.OIDCIssuer != "" {
+		log.Printf("sso: W System sign-in on, issuer %s", cfg.OIDCIssuer)
+	}
+
 	router := httpdelivery.NewRouter(httpdelivery.RouterDeps{
+		WSystem:  wsystem,
 		Auth:     httpdelivery.NewAuthHandler(userUC, tokens),
 		Register: httpdelivery.NewRegistrationHandler(registrationUC, tokens),
 		Users:    httpdelivery.NewUserHandler(userUC),

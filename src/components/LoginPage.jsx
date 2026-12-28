@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Wordmark from './Wordmark.jsx'
 import { LOGIN_BACKDROP_SEEDS } from '../data/decks.js'
 import { api } from '../lib/api.js'
@@ -36,6 +36,12 @@ export default function LoginPage({ onLogin, notice }) {
   // A failed sign-in on an unverified account: same screen, reached the other
   // way round, so it offers the same resend.
   const [needsVerify, setNeedsVerify] = useState(false)
+
+  const [ssoEnabled, setSsoEnabled] = useState(false)
+  useEffect(() => {
+    // If the answer never arrives, the password form is still there.
+    api.ssoStatus().then((s) => setSsoEnabled(!!s?.enabled), () => {})
+  }, [])
 
   // A blurred "wall of decks" backdrop, like a streaming-service splash screen.
   // Purely decorative — the images are placeholders keyed off a fixed seed list,
@@ -297,6 +303,15 @@ export default function LoginPage({ onLogin, notice }) {
               )}
             </button>
           </form>
+
+          {ssoEnabled && (
+            <a
+              href={api.ssoStartUrl}
+              className="mt-3 w-full h-11 rounded-lg bg-white/10 hover:bg-white/20 font-bold flex items-center justify-center transition-colors"
+            >
+              Sign in with W System
+            </a>
+          )}
 
           {/* Nothing below the form on purpose. "Continue with Google" was a
               button that only ever produced an apology, and the sign-up link

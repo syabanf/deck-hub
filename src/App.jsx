@@ -42,6 +42,7 @@ import IndustriesPage from './components/IndustriesPage.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
 import LoadMore from './components/LoadMore.jsx'
 import LoginPage from './components/LoginPage.jsx'
+import SsoError from './components/SsoError.jsx'
 import SharedDeckPage from './components/SharedDeckPage.jsx'
 import VerifyPage from './components/VerifyPage.jsx'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
@@ -146,6 +147,13 @@ export default function App() {
       ? new URLSearchParams(window.location.search).get('token') || ''
       : null,
   )
+  // Back from W System: ?sso=done or ?sso_error=<reason>.
+  const [sso, setSso] = useState(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('sso_error')) return { error: q.get('sso_error') }
+    return q.get('sso') === 'done' ? { pending: true } : null
+  })
+  const ssoCollected = useRef(false)
   // Catalog aggregates (counts per category/industry) come from the server now;
   // they used to be derived by counting a full in-memory catalog.
   const [stats, setStats] = useState(null)
@@ -182,6 +190,24 @@ export default function App() {
     })
     return () => setAuthFailureHandler(null)
   }, [])
+
+  // Drop ?sso from the address bar, then collect the token once — the ref keeps
+  // StrictMode's second effect run from spending the handoff twice.
+  useEffect(() => {
+    if (!sso || ssoCollected.current) return
+    ssoCollected.current = true
+    window.history.replaceState({}, '', window.location.pathname)
+    if (!sso.pending) return
+    api.ssoSession().then(
+      ({ token, user: profile }) => {
+        const auth = { ...profile, token, since: Date.now() }
+        saveAuth(auth)
+        setUser(auth)
+        setSso(null)
+      },
+      () => setSso({ error: 'failed' }),
+    )
+  }, [sso])
 
   // Load the catalog + team directory from the backend once signed in.
   // The home screen is assembled from several small, bounded requests instead
@@ -597,6 +623,8 @@ export default function App() {
   )
 
   // ─────────── Sign-in gate ───────────
+  if (sso?.pending) return <LoadingScreen />
+  if (sso?.error) return <SsoError reason={sso.error} onDone={() => setSso(null)} />
   // Before the login gate: someone arriving from their inbox clicked a link to
   // finish signing up, not to log in, so a sign-in form would be the wrong page.
   if (verifyToken !== null) {
