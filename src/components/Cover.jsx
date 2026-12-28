@@ -133,7 +133,7 @@ export default function Cover({
 
       {/* Top badges */}
       <div
-        className={`absolute top-0 inset-x-0 p-3 flex items-start justify-between ${
+        className={`cover-badges absolute top-0 inset-x-0 p-3 flex items-start justify-between ${
           hideBadges ? 'hidden' : ''
         }`}
       >

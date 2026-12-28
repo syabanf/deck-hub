@@ -72,20 +72,28 @@ export default function TopTenRow({ title, subtitle, decks, onPlay, onDetails, o
           {top.map((deck, i) => (
             <div
               key={deck.id}
-              className="group/ten relative flex items-end flex-shrink-0 cursor-pointer card-tilt w-[248px] sm:w-[320px] md:w-[380px]"
+              className="group/ten relative flex items-end flex-shrink-0 cursor-pointer card-tilt min-w-[248px] sm:min-w-[320px] md:min-w-[380px]"
               onClick={() => onDetails(deck)}
             >
               {/* Giant rank numeral on the left, outlined. */}
               <div
                 className="select-none font-black leading-[0.75] text-deck-bg pointer-events-none transition-transform duration-300 ease-out group-hover/ten:-translate-x-1 text-[150px] sm:text-[200px] md:text-[250px] -mr-8 sm:-mr-11 md:-mr-[54px]"
                 style={{
-                  WebkitTextStroke: '3px #55555f',
+                  // Stroke first, fill on top: the font builds some digits from
+                  // overlapping outlines, and drawn the other way round the
+                  // overlap shows as a stray star inside the 2. The fill hides
+                  // the inner half, hence twice the width.
+                  WebkitTextStroke: '6px #55555f',
+                  paintOrder: 'stroke fill',
                   zIndex: 0,
                 }}
               >
                 {i + 1}
               </div>
-              <div className="relative z-10 aspect-deck w-[150px] sm:w-[190px] md:w-[220px] rounded-md overflow-hidden ring-1 ring-deck-border shadow-2xl transition-shadow duration-300 group-hover/ten:ring-white/30">
+              {/* shrink-0: "10" is two digits wide and used to squeeze its own
+                  cover. On phones the cover is too short for badges and a
+                  two-line title, so the badges go and the caption takes the room. */}
+              <div className="relative z-10 shrink-0 max-sm:[&_.cover-badges]:hidden max-sm:[&_.cover-caption]:max-h-full aspect-deck w-[150px] sm:w-[190px] md:w-[220px] rounded-md overflow-hidden ring-1 ring-deck-border shadow-2xl transition-shadow duration-300 group-hover/ten:ring-white/30">
                 <Cover deck={deck} sizeClass="text-xs" onCategoryClick={onCategoryClick} />
               </div>
             </div>

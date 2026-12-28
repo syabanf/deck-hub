@@ -28,6 +28,7 @@ import MobileNav from './components/MobileNav.jsx'
 import Hero from './components/Hero.jsx'
 import Row from './components/Row.jsx'
 import TopTenRow from './components/TopTenRow.jsx'
+import { withWinning } from './lib/winning.js'
 import CategoryView from './components/CategoryView.jsx'
 import DetailsModal from './components/DetailsModal.jsx'
 import DeckPlayer from './components/DeckPlayer.jsx'
@@ -789,6 +790,22 @@ export default function App() {
     return nd
   }
 
+  // Mark or unmark a Winning Product, from the details panel.
+  const setWinning = async (deck, on) => {
+    try {
+      const updated = await api.updateDeck(deck.id, toUpdateRequest({ tags: withWinning(deck.tags, on) }))
+      const nd = normalizeDeck(updated)
+      setDecks((prev) => prev.map((d) => (d.id === nd.id ? nd : d)))
+      setDetailsDeck((cur) => (cur && cur.id === nd.id ? nd : cur))
+      setToast({
+        title: on ? 'Added to Winning Product' : 'Removed from Winning Product',
+        message: `"${nd.title}" is saved.`,
+      })
+    } catch (e) {
+      setToast(errorToast(e, { action: 'update this deck' }))
+    }
+  }
+
   const handleAddUser = async (draft) => {
     try {
       const created = await api.createUser(draft)
@@ -955,6 +972,7 @@ export default function App() {
           onPlay={handlePlay}
           onRemove={canEdit ? handleRemove : undefined}
           onRename={canEdit ? renameDeckLink : undefined}
+          onSetWinning={canEdit ? setWinning : undefined}
           onNotify={setToast}
           isFavorite={favSet.has(detailsDeck.id)}
           onToggleFavorite={() => toggleFavorite(detailsDeck)}
@@ -1158,7 +1176,7 @@ function HomeRows({
       />
 
       {mostViewed && mostViewed.length > 0 && (
-        <Row
+        <TopTenRow
           title="Most Viewed This Week"
           subtitle="What everyone’s been reading."
           decks={mostViewed}

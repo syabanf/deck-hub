@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Cover from './Cover.jsx'
 import ShareMenu from './ShareMenu.jsx'
 import { linkLabel, safeHref } from '../lib/link.js'
+import { isWinning, withWinning, WINNING_CATEGORY } from '../lib/winning.js'
 import { useClosable } from '../lib/useClosable.js'
 import {
   PlayIcon,
@@ -10,6 +11,7 @@ import {
   TrashIcon,
   BookmarkIcon,
   BookmarkFilledIcon,
+  StarIcon,
 } from '../lib/icons.jsx'
 
 export default function DetailsModal({
@@ -23,10 +25,14 @@ export default function DetailsModal({
   // Renames the deck's share link. Absent for anyone who may not edit the
   // catalog, which is what hides the editor inside the share menu.
   onRename,
+  // Puts the deck in, or takes it out of, the Product page's Winning Product
+  // section. Absent for anyone who may not edit the catalog.
+  onSetWinning,
   isFavorite = false,
   onToggleFavorite,
 }) {
   const { closing, requestClose } = useClosable(onClose)
+  const [savingWinning, setSavingWinning] = useState(false)
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && requestClose()
@@ -41,6 +47,15 @@ export default function DetailsModal({
   if (!deck) return null
   const totalSlides = deck.slides?.length || deck.slidesCount || 0
   const estMinutes = Math.max(1, Math.round(totalSlides * 0.4))
+
+  const winning = isWinning(deck.tags)
+  // The button below says it; the tag chip would only say it twice.
+  const shownTags = withWinning(deck.tags, false)
+  const toggleWinning = async () => {
+    setSavingWinning(true)
+    await onSetWinning(deck, !winning)
+    setSavingWinning(false)
+  }
 
   // Preview thumbnails: up to 6 first slides (only for mock; PDFs/URLs show cover instead)
 
@@ -176,9 +191,9 @@ export default function DetailsModal({
             <p className="text-base text-white/85 leading-relaxed">
               {deck.description || 'No description.'}
             </p>
-            {deck.tags && deck.tags.length > 0 && (
+            {shownTags.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {deck.tags.map((t) => (
+                {shownTags.map((t) => (
                   <button
                     key={t}
                     onClick={() => {
@@ -194,6 +209,23 @@ export default function DetailsModal({
                     {t}
                   </button>
                 ))}
+              </div>
+            )}
+            {onSetWinning && deck.category === WINNING_CATEGORY && (
+              <div>
+                <button
+                  onClick={toggleWinning}
+                  disabled={savingWinning}
+                  aria-pressed={winning}
+                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-60 ${
+                    winning
+                      ? 'border-amber-300/50 bg-amber-300/10 text-amber-200 hover:bg-amber-300/20'
+                      : 'border-white/20 text-white/80 hover:border-white/45 hover:text-white'
+                  }`}
+                >
+                  <StarIcon size={14} />
+                  {winning ? 'Remove from Winning Product' : 'Mark as Winning Product'}
+                </button>
               </div>
             )}
             {onRemove && (

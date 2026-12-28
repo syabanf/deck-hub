@@ -1,3 +1,4 @@
+import { withWinning } from '../lib/winning.js'
 import { useRef, useState } from 'react'
 import Cover from './Cover.jsx'
 import { useFavorites } from '../lib/favoritesContext.jsx'
@@ -50,7 +51,8 @@ export default function Card({ deck, onPlay, onDetails, onRemove, onCategoryClic
   }
 
   const slides = deck.slides?.length || deck.slidesCount
-  const tags = (deck.tags || []).slice(0, 3)
+  // The winning tag is a switch for the Product page, not something to print.
+  const tags = withWinning(deck.tags, false).slice(0, 3)
   const stop = (fn) => (e) => {
     e.stopPropagation()
     fn?.(e)

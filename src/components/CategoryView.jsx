@@ -2,6 +2,7 @@ import Cover from './Cover.jsx'
 import DeckFilters, { useDeckFilters } from './DeckFilters.jsx'
 import LoadMore from './LoadMore.jsx'
 import { useFavorites } from '../lib/favoritesContext.jsx'
+import { isWinning, WINNING_CATEGORY } from '../lib/winning.js'
 import { useTaxonomy } from '../lib/taxonomy.jsx'
 import { PlayIcon, ChevronDown, TrashIcon, BookmarkIcon, BookmarkFilledIcon, UploadIcon } from '../lib/icons.jsx'
 
@@ -150,6 +151,27 @@ export default function CategoryView({
   const isEmpty = decks.length === 0
   const { filtered, controls } = useDeckFilters(decks)
 
+  // The Product page leads with the decks an editor picked. They stay in the
+  // list below as well: that one is ranked by views, and leaving out the most
+  // viewed deck because it is also a winner would make the ranking untrue.
+  const sectioned = categoryId === WINNING_CATEGORY
+  const winners = sectioned ? filtered.filter((d) => isWinning(d.tags)) : []
+
+  const grid = (list) => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+      {list.map((deck) => (
+        <GridCard
+          key={deck.id}
+          deck={deck}
+          onPlay={onPlay}
+          onDetails={onDetails}
+          onRemove={onRemove}
+          onCategoryClick={onCategoryClick}
+        />
+      ))}
+    </div>
+  )
+
   return (
     <div className="px-6 md:px-12 pt-32 lg:pt-28 pb-16 min-h-screen">
       <div className="relative mb-8 pb-6 border-b border-deck-border">
@@ -181,18 +203,29 @@ export default function CategoryView({
         <DeckFilters {...controls} />
         <div
           key={`${controls.industry}-${controls.year}-${controls.source}-${controls.sort}`}
-          className="content-in grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5"
+          className="content-in"
         >
-          {filtered.map((deck) => (
-            <GridCard
-              key={deck.id}
-              deck={deck}
-              onPlay={onPlay}
-              onDetails={onDetails}
-              onRemove={onRemove}
-              onCategoryClick={onCategoryClick}
-            />
-          ))}
+          {/* Readers never see an empty shelf; whoever can fill it is told how. */}
+          {sectioned && (winners.length > 0 || (canEdit && !controls.isFiltered)) && (
+            <section className="mb-12">
+              <SectionHeading>Winning Product</SectionHeading>
+              {winners.length > 0 ? (
+                grid(winners)
+              ) : (
+                <p className="text-sm text-deck-muted rounded-lg border border-dashed border-deck-border px-4 py-6">
+                  Nothing picked yet. Click a deck below, then “Mark as Winning Product”.
+                </p>
+              )}
+            </section>
+          )}
+          {/* The heading follows the sort, so it never claims a ranking the
+              list is not in. */}
+          {sectioned && filtered.length > 0 && (
+            <SectionHeading>
+              {controls.sort === 'views' ? 'Most Viewed' : 'All Products'}
+            </SectionHeading>
+          )}
+          {grid(filtered)}
         </div>
         {/* Client-side filters narrow the loaded page; Load more fetches the
             next one from the server. Both counts are shown so it's clear which
@@ -207,6 +240,10 @@ export default function CategoryView({
       )}
     </div>
   )
+}
+
+function SectionHeading({ children }) {
+  return <h2 className="text-xl md:text-2xl font-bold tracking-tight mb-4">{children}</h2>
 }
 
 function EmptyState({ categoryId, canEdit, onAddClick }) {
