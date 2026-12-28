@@ -1,4 +1,5 @@
 import Cover from './Cover.jsx'
+import TopTenRow from './TopTenRow.jsx'
 import DeckFilters, { useDeckFilters } from './DeckFilters.jsx'
 import LoadMore from './LoadMore.jsx'
 import { useFavorites } from '../lib/favoritesContext.jsx'
@@ -155,7 +156,14 @@ export default function CategoryView({
   // list below as well: that one is ranked by views, and leaving out the most
   // viewed deck because it is also a winner would make the ranking untrue.
   const sectioned = categoryId === WINNING_CATEGORY
-  const winners = sectioned ? filtered.filter((d) => isWinning(d.tags)) : []
+  // Always by views, whatever the list below is sorted by: the row prints a
+  // rank beside each deck, and a rank that changed with the sort would mean
+  // nothing.
+  const winners = sectioned
+    ? filtered
+        .filter((d) => isWinning(d.tags))
+        .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
+    : []
 
   const grid = (list) => (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
@@ -206,16 +214,24 @@ export default function CategoryView({
           className="content-in"
         >
           {/* Readers never see an empty shelf; whoever can fill it is told how. */}
-          {sectioned && (winners.length > 0 || (canEdit && !controls.isFiltered)) && (
+          {winners.length > 0 && (
+            // Out to the page edges, so the row scrolls under them as on Home.
+            <div className="-mx-6 md:-mx-12">
+              <TopTenRow
+                title="Winning Product"
+                decks={winners}
+                onDetails={onDetails}
+                onCategoryClick={onCategoryClick}
+                gutter="px-6 md:px-12"
+              />
+            </div>
+          )}
+          {sectioned && winners.length === 0 && canEdit && !controls.isFiltered && (
             <section className="mb-12">
               <SectionHeading>Winning Product</SectionHeading>
-              {winners.length > 0 ? (
-                grid(winners)
-              ) : (
-                <p className="text-sm text-deck-muted rounded-lg border border-dashed border-deck-border px-4 py-6">
-                  Nothing picked yet. Click a deck below, then “Mark as Winning Product”.
-                </p>
-              )}
+              <p className="text-sm text-deck-muted rounded-lg border border-dashed border-deck-border px-4 py-6">
+                Nothing picked yet. Click a deck below, then “Mark as Winning Product”.
+              </p>
             </section>
           )}
           {/* The heading follows the sort, so it never claims a ranking the

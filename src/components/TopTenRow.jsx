@@ -4,7 +4,17 @@ import { smoothScrollBy, attachScrollCancel } from '../lib/scroll.js'
 import { ChevronLeft, ChevronRight } from '../lib/icons.jsx'
 
 // Netflix-signature row: giant outlined numerals beside each cover.
-export default function TopTenRow({ title, subtitle, decks, onPlay, onDetails, onTitleClick, onCategoryClick }) {
+//
+// `gutter` is the side padding, which has to match the page the row sits on.
+export default function TopTenRow({
+  title,
+  subtitle,
+  decks,
+  onDetails,
+  onTitleClick,
+  onCategoryClick,
+  gutter = 'px-8 md:px-12',
+}) {
   const scrollerRef = useRef(null)
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(true)
@@ -42,7 +52,7 @@ export default function TopTenRow({ title, subtitle, decks, onPlay, onDetails, o
 
   return (
     <section className="mb-12 group/row">
-      <div className="px-8 md:px-12 mb-3 flex items-baseline gap-3">
+      <div className={`${gutter} mb-3 flex items-baseline gap-3`}>
         {onTitleClick ? (
           <button
             onClick={onTitleClick}
@@ -61,13 +71,13 @@ export default function TopTenRow({ title, subtitle, decks, onPlay, onDetails, o
         </span>
       </div>
       {subtitle && (
-        <p className="px-8 md:px-12 text-sm text-deck-muted mb-3 -mt-2">{subtitle}</p>
+        <p className={`${gutter} text-sm text-deck-muted mb-3 -mt-2`}>{subtitle}</p>
       )}
 
       <div className="relative">
         <div
           ref={scrollerRef}
-          className="flex gap-4 px-8 md:px-12 pt-4 pb-10 overflow-x-auto no-scrollbar scroll-snap-x"
+          className={`flex gap-4 ${gutter} pt-4 pb-10 overflow-x-auto no-scrollbar scroll-snap-x`}
         >
           {top.map((deck, i) => (
             <div
