@@ -150,6 +150,64 @@ paths:
             application/yaml:
               schema: { type: string }
 
+  /auth/wsystem:
+    get:
+      tags: [Auth]
+      summary: Start W System single sign-on (also the Launch URL)
+      security: []
+      responses:
+        "302": { description: "Redirect to W System, or back to the app with ?sso_error=" }
+        "404": { description: SSO is not configured }
+        "429": { description: Too many requests }
+
+  /auth/wsystem/callback:
+    get:
+      tags: [Auth]
+      summary: OIDC redirect URI
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "302": { description: "Back to the app with ?sso=done or ?sso_error=" }
+        "404": { description: SSO is not configured }
+        "429": { description: Too many requests }
+
+  /auth/wsystem/status:
+    get:
+      tags: [Auth]
+      summary: Whether W System sign-in is offered
+      security: []
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+        "429": { description: Too many requests }
+
+  /auth/wsystem/session:
+    post:
+      tags: [Auth]
+      summary: Collect the JWT after a successful callback (cookie based)
+      security: []
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  user: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { description: Too many requests }
+
   /auth/login:
     post:
       tags: [Auth]
