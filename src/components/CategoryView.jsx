@@ -3,6 +3,7 @@ import TopTenRow from './TopTenRow.jsx'
 import DeckFilters, { useDeckFilters } from './DeckFilters.jsx'
 import LoadMore from './LoadMore.jsx'
 import { useFavorites } from '../lib/favoritesContext.jsx'
+import { groupByIndustry, GROUPED_CATEGORY } from '../lib/grouping.js'
 import { isWinning, WINNING_CATEGORY } from '../lib/winning.js'
 import { useTaxonomy } from '../lib/taxonomy.jsx'
 import { PlayIcon, ChevronDown, TrashIcon, BookmarkIcon, BookmarkFilledIcon, UploadIcon } from '../lib/icons.jsx'
@@ -135,7 +136,7 @@ export default function CategoryView({
   onCategoryClick,
   canEdit = false,
 }) {
-  const { categories } = useTaxonomy()
+  const { categories, industries } = useTaxonomy()
   // Title and copy come from Master Data. They used to be constants in this
   // file, which meant a category added by an admin arrived as a page titled
   // "Decks", and the six that shipped carried descriptions naming decks this
@@ -165,18 +166,23 @@ export default function CategoryView({
         .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
     : []
 
+  // Project decks are looked up by the client's line of business, so that page
+  // is laid out by industry instead of as one long list.
+  const groups = categoryId === GROUPED_CATEGORY ? groupByIndustry(filtered, industries) : null
+
+  const card = (deck) => (
+    <GridCard
+      key={deck.id}
+      deck={deck}
+      onPlay={onPlay}
+      onDetails={onDetails}
+      onRemove={onRemove}
+      onCategoryClick={onCategoryClick}
+    />
+  )
   const grid = (list) => (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-      {list.map((deck) => (
-        <GridCard
-          key={deck.id}
-          deck={deck}
-          onPlay={onPlay}
-          onDetails={onDetails}
-          onRemove={onRemove}
-          onCategoryClick={onCategoryClick}
-        />
-      ))}
+      {list.map(card)}
     </div>
   )
 
@@ -242,7 +248,7 @@ export default function CategoryView({
               {controls.sort === 'views' ? 'Most Viewed' : 'All Products'}
             </SectionHeading>
           )}
-          {grid(filtered)}
+          {groups ? <GroupedGrid groups={groups} card={card} /> : grid(filtered)}
         </div>
         {/* Client-side filters narrow the loaded page; Load more fetches the
             next one from the server. Both counts are shown so it's clear which
@@ -255,6 +261,42 @@ export default function CategoryView({
         />
         </>
       )}
+    </div>
+  )
+}
+
+// How many columns a group takes at each breakpoint: as many as it has decks,
+// up to a full row. Small groups then share a row rather than each leaving
+// three empty columns beside one card. Written out because Tailwind only keeps
+// class names it can find in the source.
+const GROUP_SPAN = {
+  1: '',
+  2: 'sm:col-span-2',
+  3: 'sm:col-span-2 md:col-span-3',
+  4: 'sm:col-span-2 md:col-span-3 lg:col-span-4',
+}
+const GROUP_COLS = {
+  1: '',
+  2: 'sm:grid-cols-2',
+  3: 'sm:grid-cols-2 md:grid-cols-3',
+  4: 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4',
+}
+
+function GroupedGrid({ groups, card }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-10">
+      {groups.map(({ id, title, decks }) => {
+        const size = Math.min(decks.length, 4)
+        return (
+          <section key={id} className={`min-w-0 ${GROUP_SPAN[size]}`}>
+            <h2 className="flex items-baseline gap-2 mb-3 pb-2 border-b border-deck-border text-lg font-bold tracking-tight">
+              <span className="truncate">{title}</span>
+              <span className="text-xs font-bold text-deck-muted tabular-nums">{decks.length}</span>
+            </h2>
+            <div className={`grid grid-cols-1 gap-5 ${GROUP_COLS[size]}`}>{decks.map(card)}</div>
+          </section>
+        )
+      })}
     </div>
   )
 }
