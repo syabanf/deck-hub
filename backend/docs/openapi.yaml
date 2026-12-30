@@ -24,7 +24,8 @@ info:
     | `editor` | create/update/delete decks, upload files  |
     | `viewer` | read, and manage their own favourites     |
 
-    Reads on `/decks` are public; `/users` is admin-only.
+    Listing decks takes an account of any role. A single deck, by id or by
+    slug, is public: the share link is the access. `/users` is admin-only.
 
     A 401 on an authenticated call means the token is missing, malformed,
     expired — **or that the account behind it no longer exists or has been
@@ -373,7 +374,6 @@ paths:
     get:
       tags: [Decks]
       summary: List decks (paged)
-      security: []
       description: |
         Filters combine with AND. `search` matches title, subtitle, author and
         description, case-insensitively.
@@ -441,7 +441,6 @@ paths:
     get:
       tags: [Decks]
       summary: Catalog-wide aggregates
-      security: []
       description: |
         Counts for the browse and admin screens. Exists so a client can show
         "16 decks in Technology" without downloading any decks.
@@ -1483,6 +1482,7 @@ paths:
         filename never becomes part of the path, so it cannot be used to traverse
         or overwrite. Persist the returned `url` (server-relative) on the deck
         rather than an absolute one, so stored decks survive an origin change.
+        `fileUrl` opens the file and expires; never persist it.
       requestBody:
         required: true
         content:
@@ -1501,6 +1501,7 @@ paths:
                 type: object
                 properties:
                   url:         { type: string, example: /uploads/8f14e45f-ea3b-41d4-a716-446655440000.pdf }
+                  fileUrl:     { type: string, description: "`url` with a signature that opens the file. Expires within 48 hours." }
                   name:        { type: string, description: "The *stored* filename (the generated UUID plus extension), not the one you uploaded. The client's filename is never persisted." }
                   size:        { type: integer, format: int64 }
                   contentType: { type: string, example: application/pdf }
@@ -1523,16 +1524,22 @@ paths:
       summary: Download an uploaded file
       security: []
       description: |
-        Served publicly so decks can reference their own assets without a token.
-        Path traversal is rejected — `/uploads/../../etc/passwd` is a 404.
+        Takes no token, because an `<img>` or a download link cannot send one.
+        The permission is in the URL instead: use the `fileUrl` or `coverUrl`
+        that comes with a deck. Those carry `exp` and `sig`, last between 24 and
+        48 hours, and open that one file. A bare path is a 403.
       parameters:
         - { name: path, in: path, required: true, schema: { type: string }, example: 8f14e45f-....pdf }
+        - { name: exp, in: query, required: true, schema: { type: integer }, description: Unix time the link expires }
+        - { name: sig, in: query, required: true, schema: { type: string }, description: Signature over the path and `exp` }
+        - { name: download, in: query, schema: { type: string }, description: Offer the file for download under this name }
       responses:
         "200":
           description: The file
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
+        "403": { description: The signature is missing, wrong or expired }
         "404": { description: No such file }
 
 components:
@@ -1706,6 +1713,12 @@ components:
           enum: [pdf, url, video, gslides, embed, photos]
           description: A closed set — anything else is a `400`.
         value: { type: string }
+        fileUrl:
+          type: string
+          readOnly: true
+          description: |
+            Signed link to `value` when it is an uploaded file. Expires within
+            48 hours; never write it back.
 
     APIKey:
       type: object
@@ -1831,6 +1844,7 @@ components:
             Optional server-relative upload path for the deck's cover. Empty
             means the frontend generates artwork from the deck id, which is the
             default — a deck with no image still renders as designed.
+        coverUrl:    { type: string, readOnly: true, description: Signed link to `coverImage`. Expires within 48 hours. }
         images:
           type: array
           description: |
@@ -1842,6 +1856,7 @@ components:
             properties:
               id:   { type: string, format: uuid }
               url:  { type: string, example: /uploads/9f3c.jpg }
+              fileUrl: { type: string, description: Signed link to `url`. Expires within 48 hours. }
               name:
                 type: string
                 description: |

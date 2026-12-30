@@ -29,12 +29,13 @@ type deckUsecase interface {
 
 // DeckHandler serves deck CRUD endpoints.
 type DeckHandler struct {
-	uc deckUsecase
+	uc    deckUsecase
+	files *FileSigner
 }
 
 // NewDeckHandler wires a DeckHandler.
-func NewDeckHandler(uc deckUsecase) *DeckHandler {
-	return &DeckHandler{uc: uc}
+func NewDeckHandler(uc deckUsecase, files *FileSigner) *DeckHandler {
+	return &DeckHandler{uc: uc, files: files}
 }
 
 // Create handles POST /decks.
@@ -65,7 +66,7 @@ func (h *DeckHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, toDeckResponse(deck))
+	writeJSON(w, http.StatusCreated, toDeckResponse(deck, h.files))
 }
 
 // List handles GET /decks with optional
@@ -117,7 +118,7 @@ func (h *DeckHandler) List(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Total-Count", strconv.Itoa(total))
 	w.Header().Set("X-Limit", strconv.Itoa(clampedLimit(filter.Limit)))
 	w.Header().Set("X-Offset", strconv.Itoa(filter.Offset))
-	writeJSON(w, http.StatusOK, toDeckResponses(decks))
+	writeJSON(w, http.StatusOK, toDeckResponses(decks, h.files))
 }
 
 // clampedLimit mirrors the usecase bounds so the header reports the page size
@@ -184,7 +185,7 @@ func (h *DeckHandler) Get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toDeckResponse(deck))
+	writeJSON(w, http.StatusOK, toDeckResponse(deck, h.files))
 }
 
 // GetBySlug handles GET /decks/by-slug/{slug}.
@@ -198,7 +199,7 @@ func (h *DeckHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toDeckResponse(deck))
+	writeJSON(w, http.StatusOK, toDeckResponse(deck, h.files))
 }
 
 // Update handles PUT /decks/{id}.
@@ -240,7 +241,7 @@ func (h *DeckHandler) Update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toDeckResponse(deck))
+	writeJSON(w, http.StatusOK, toDeckResponse(deck, h.files))
 }
 
 // Delete handles DELETE /decks/{id}.
@@ -269,7 +270,7 @@ func (h *DeckHandler) IncrementViews(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toDeckResponse(deck))
+	writeJSON(w, http.StatusOK, toDeckResponse(deck, h.files))
 }
 
 // creatorFromContext is the account a deck is recorded against. Taken from the

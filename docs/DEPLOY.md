@@ -157,10 +157,14 @@ only shows on the second run.
 A demo retired in the app stays retired: `active` is set when a row is created
 and never overwritten afterwards.
 
-**4. Check what is public.** Deck browsing is public by design — a shared link
-opens a deck without a sign-in, which is the point of the share button. Users,
-the activity log and the Demo Center are not: they need an account, and the
-Demo Center needs the PIN as well.
+**4. Check what is public.** A shared link opens its one deck without a sign-in,
+which is the point of the share button. The catalog, users, the activity log and
+the Demo Center need an account, and the Demo Center needs the PIN as well.
+This must be refused:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://paparan.reddie.id/api/decks  # 401
+```
 
 ---
 
@@ -483,7 +487,8 @@ curl -fsS https://paparan.reddie.id/api/healthz            # {"status":"ok"}
 curl -fsSI https://paparan.reddie.id/ | head -1            # HTTP/2 200
 
 # The database has the catalog in it.
-curl -fsS 'https://paparan.reddie.id/api/decks?limit=1' | head -c 200
+# Listing needs an account; TOKEN comes from POST /api/auth/login.
+curl -fsS -H "Authorization: Bearer $TOKEN" 'https://paparan.reddie.id/api/decks?limit=1' | head -c 200
 ```
 
 Then in a browser, signed in as an admin:

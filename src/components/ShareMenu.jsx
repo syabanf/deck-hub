@@ -4,7 +4,6 @@ import qrcode from 'qrcode-generator'
 
 import ShareLinkEditor from './ShareLinkEditor.jsx'
 import { safeHref } from '../lib/link.js'
-import { absoluteUrl } from '../lib/api.js'
 import {
   copyToClipboard,
   deckUrl,
@@ -188,7 +187,7 @@ export default function ShareMenu({ deck, onNotify, onRename }) {
 
           {file ? (
             <a
-              href={downloadUrl(deck, absoluteUrl)}
+              href={downloadUrl(deck)}
               download={downloadFilename(deck)}
               className={item}
               onClick={() => setOpen(false)}

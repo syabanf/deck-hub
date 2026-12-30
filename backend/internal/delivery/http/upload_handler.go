@@ -27,17 +27,19 @@ var allowedUploadExts = map[string]struct{}{
 type UploadHandler struct {
 	store    domain.FileStorage
 	maxBytes int64
+	files    *FileSigner
 }
 
 // NewUploadHandler wires an UploadHandler with a max request size in bytes.
-func NewUploadHandler(store domain.FileStorage, maxBytes int64) *UploadHandler {
-	return &UploadHandler{store: store, maxBytes: maxBytes}
+func NewUploadHandler(store domain.FileStorage, maxBytes int64, files *FileSigner) *UploadHandler {
+	return &UploadHandler{store: store, maxBytes: maxBytes, files: files}
 }
 
-// uploadResponse is what the client gets back — a public path it can store as
-// a deck's source value.
+// uploadResponse is what the client gets back: the path to store as a deck's
+// source value, and a link that opens the file.
 type uploadResponse struct {
 	URL         string `json:"url"`
+	FileURL     string `json:"fileUrl,omitempty"`
 	Name        string `json:"name"`
 	Size        int64  `json:"size"`
 	ContentType string `json:"contentType"`
@@ -94,6 +96,7 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusCreated, uploadResponse{
 		URL:         saved.Path,
+		FileURL:     h.files.Sign(saved.Path),
 		Name:        saved.Name,
 		Size:        saved.Size,
 		ContentType: saved.ContentType,

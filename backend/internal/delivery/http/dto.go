@@ -85,6 +85,12 @@ type loginResponse struct {
 type deckSourceDTO struct {
 	Type  string `json:"type"`
 	Value string `json:"value"`
+
+	// FileURL is Value as a link that opens, when Value is an uploaded file.
+	// Kept beside it rather than in its place: Value is what gets edited and
+	// written back, and a signature saved into the row would expire there.
+	// Ignored on input.
+	FileURL string `json:"fileUrl,omitempty"`
 }
 
 type deckResponse struct {
@@ -104,6 +110,8 @@ type deckResponse struct {
 	Source      deckSourceDTO `json:"source"`
 	Description string        `json:"description"`
 	CoverImage  string        `json:"coverImage"`
+	// CoverURL is CoverImage as a link that opens. See deckSourceDTO.FileURL.
+	CoverURL string `json:"coverUrl,omitempty"`
 	// Photos of a 'photos' deck, in order. Absent for every other type
 	// rather than an empty array, so a client can tell "no gallery here"
 	// from "a gallery somebody emptied".
@@ -119,6 +127,8 @@ type deckImageDTO struct {
 	ID   string `json:"id"`
 	URL  string `json:"url"`
 	Name string `json:"name"`
+	// FileURL is URL as a link that opens. See deckSourceDTO.FileURL.
+	FileURL string `json:"fileUrl,omitempty"`
 }
 
 // deckImageInputDTO is one photo as a client sends it: where the upload landed,
@@ -128,13 +138,13 @@ type deckImageInputDTO struct {
 	Name string `json:"name"`
 }
 
-func toDeckImages(in []domain.DeckImage) []deckImageDTO {
+func toDeckImages(in []domain.DeckImage, files *FileSigner) []deckImageDTO {
 	if len(in) == 0 {
 		return nil
 	}
 	out := make([]deckImageDTO, 0, len(in))
 	for _, img := range in {
-		out = append(out, deckImageDTO{ID: img.ID.String(), URL: img.URL, Name: img.Name})
+		out = append(out, deckImageDTO{ID: img.ID.String(), URL: img.URL, Name: img.Name, FileURL: files.Sign(img.URL)})
 	}
 	return out
 }
@@ -147,7 +157,7 @@ func toImageInputs(in []deckImageInputDTO) []usecase.DeckImageInput {
 	return out
 }
 
-func toDeckResponse(d *domain.Deck) deckResponse {
+func toDeckResponse(d *domain.Deck, files *FileSigner) deckResponse {
 	tags := d.Tags
 	if tags == nil {
 		tags = []string{}
@@ -162,10 +172,11 @@ func toDeckResponse(d *domain.Deck) deckResponse {
 		Category:    d.Category,
 		Industry:    d.Industry,
 		Tags:        tags,
-		Source:      deckSourceDTO{Type: d.Source.Type, Value: d.Source.Value},
+		Source:      deckSourceDTO{Type: d.Source.Type, Value: d.Source.Value, FileURL: files.Sign(d.Source.Value)},
 		Description: d.Description,
 		CoverImage:  d.CoverImage,
-		Images:      toDeckImages(d.Images),
+		CoverURL:    files.Sign(d.CoverImage),
+		Images:      toDeckImages(d.Images, files),
 		Featured:    d.Featured,
 		ViewCount:   d.ViewCount,
 		CreatedAt:   d.CreatedAt,
@@ -173,10 +184,10 @@ func toDeckResponse(d *domain.Deck) deckResponse {
 	}
 }
 
-func toDeckResponses(decks []*domain.Deck) []deckResponse {
+func toDeckResponses(decks []*domain.Deck, files *FileSigner) []deckResponse {
 	out := make([]deckResponse, 0, len(decks))
 	for _, d := range decks {
-		out = append(out, toDeckResponse(d))
+		out = append(out, toDeckResponse(d, files))
 	}
 	return out
 }

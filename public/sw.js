@@ -5,11 +5,12 @@
  *   - build assets  → cache-first (Vite content-hashes them, so they're immutable)
  *   - API GETs      → network-first, fall back to the last good response
  *   - remote images → stale-while-revalidate, capped so the cache can't grow forever
+ *   - uploaded files → left alone; their links are signed and expire
  *
  * Bump VERSION to invalidate every cache.
  */
 
-const VERSION = 'v1'
+const VERSION = 'v2'
 const SHELL_CACHE = `wit-shell-${VERSION}`
 const ASSET_CACHE = `wit-assets-${VERSION}`
 const API_CACHE = `wit-api-${VERSION}`
@@ -92,6 +93,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
 
+  // Uploaded files are reached by a signed link that changes daily. Keeping a
+  // copy here would add one per file per day and outlive the link's expiry.
+  if (url.pathname.includes('/uploads/')) return
+
   // Never cache per-user responses.
   if (request.headers.has('Authorization')) return
 
@@ -118,7 +123,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Backend API — keep the last good catalog so the app still renders offline.
+  // Backend API — keep the last good answer to calls made without a token, such
+  // as the deck behind a share link. The catalog needs one, so it never gets here.
   if (/\/(decks|users|healthz)(\/|\?|$)/.test(url.pathname)) {
     event.respondWith(networkFirst(request, API_CACHE))
     return

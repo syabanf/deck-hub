@@ -155,6 +155,7 @@ if [ -z "$URL" ]; then
     *)              die "upload failed: ${MSG:-$UP}" ;;
   esac
 fi
+FILE_URL=$(printf '%s' "$UP" | json fileUrl)
 say "stored at $URL"
 
 # ── 3. publish the deck ──────────────────────────────────────────────────────
@@ -188,7 +189,7 @@ say "deck created: $ID"
 # ── 4. prove it can be read back ─────────────────────────────────────────────
 # A deck whose file 404s is worse than a failed upload, because it looks fine
 # in the catalog until someone opens it.
-CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 "$API$URL")
+CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 "$API${FILE_URL:-$URL}")
 if [ "$CODE" = "200" ]; then
   say "file verified — served back with 200"
 else

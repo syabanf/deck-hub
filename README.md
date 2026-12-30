@@ -261,7 +261,8 @@ reorder between pages and a paging client silently skips or repeats them.
 | `GET` | `/docs`, `/openapi.yaml` | public |
 | `POST` | `/auth/login` | public |
 | `POST` | `/auth/register` · `/auth/verify` · `/auth/resend-verification` | public |
-| `GET` | `/decks` · `/decks/{id}` · `/decks/stats` | public |
+| `GET` | `/decks` · `/decks/stats` | signed in |
+| `GET` | `/decks/{id}` · `/decks/by-slug/{slug}` | public (share links) |
 | `POST` | `/decks/{id}/views` | public |
 | `POST` `PUT` `DELETE` | `/decks` · `/decks/{id}` | admin, editor |
 | `GET` | `/users` · `/users/{id}` | public |
@@ -270,7 +271,7 @@ reorder between pages and a paging client silently skips or repeats them.
 | `GET` `PUT` `DELETE` | `/favorites` · `/favorites/{deckId}` | signed in |
 | `GET` `PUT` `DELETE` | `/progress` · `/progress/{deckId}` | signed in |
 | `POST` | `/uploads` | admin, editor |
-| `GET` | `/uploads/{path}` | public |
+| `GET` | `/uploads/{path}` | signed link from the deck |
 
 `/favorites` and `/progress` are always scoped to the token's user — there is no
 way to read anyone else's.
@@ -315,8 +316,11 @@ curl -s localhost:8080/uploads -H "Authorization: Bearer $TOKEN" -F file=@deck.p
 # {"url":"/uploads/8f14e45f-….pdf","name":"8f14e45f-….pdf","size":184320,…}
 ```
 
-Four things protect this path:
+Five things protect this path:
 
+- A stored file opens only through a **signed link** that expires within 48
+  hours. The server sends one beside each stored path (`fileUrl`, `coverUrl`);
+  the bare `/uploads/<name>` is a 403. Store the bare path, never the link.
 - The stored name is a generated **UUID plus extension**. The client's filename
   never becomes part of the path, so it cannot traverse directories or overwrite
   an existing file.
