@@ -125,6 +125,7 @@ func run() error {
 	roleUC := usecase.NewRoleUsecase(userRepo)
 
 	tokens := httpdelivery.NewTokenManager(cfg.JWTSecret, cfg.JWTTTL)
+	files := httpdelivery.NewFileSigner(cfg.JWTSecret)
 
 	// Every authenticated request re-reads the account the token names, so
 	// removing or suspending someone takes effect now rather than whenever
@@ -162,10 +163,10 @@ func run() error {
 		Auth:     httpdelivery.NewAuthHandler(userUC, tokens),
 		Register: httpdelivery.NewRegistrationHandler(registrationUC, tokens),
 		Users:    httpdelivery.NewUserHandler(userUC),
-		Decks:    httpdelivery.NewDeckHandler(deckUC),
+		Decks:    httpdelivery.NewDeckHandler(deckUC, files),
 		Taxonomy: httpdelivery.NewTaxonomyHandler(taxonomyUC),
 		Settings: httpdelivery.NewSettingsHandler(settingsUC),
-		Me:       httpdelivery.NewMeHandler(userUC, deckUC),
+		Me:       httpdelivery.NewMeHandler(userUC, deckUC, files),
 		AuditLog: httpdelivery.NewAuditHandler(auditUC),
 		Demos:    httpdelivery.NewDemoHandler(demoUC),
 		APIKeys:  httpdelivery.NewAPIKeyHandler(apiKeyUC, roleUC),
@@ -182,12 +183,13 @@ func run() error {
 			}
 			return u.Email
 		},
-		Uploads:     httpdelivery.NewUploadHandler(fileStore, cfg.MaxUploadBytes()),
+		Uploads:     httpdelivery.NewUploadHandler(fileStore, cfg.MaxUploadBytes(), files),
 		Favorites:   httpdelivery.NewFavoriteHandler(favoriteUC),
 		Progress:    httpdelivery.NewProgressHandler(progressUC),
 		Docs:        httpdelivery.NewDocsHandler(),
 		Tokens:      tokens,
 		UploadDir:   fileStore.Dir(),
+		Files:       files,
 		CORSOrigins: cfg.CORSOrigins,
 	})
 

@@ -31,11 +31,12 @@ type meDeckUsecase interface {
 type MeHandler struct {
 	users meUserUsecase
 	decks meDeckUsecase
+	files *FileSigner
 }
 
 // NewMeHandler wires a MeHandler.
-func NewMeHandler(users meUserUsecase, decks meDeckUsecase) *MeHandler {
-	return &MeHandler{users: users, decks: decks}
+func NewMeHandler(users meUserUsecase, decks meDeckUsecase, files *FileSigner) *MeHandler {
+	return &MeHandler{users: users, decks: decks, files: files}
 }
 
 func meID(r *http.Request) (uuid.UUID, error) {
@@ -96,7 +97,7 @@ func (h *MeHandler) Decks(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Total-Count", strconv.Itoa(total))
 	w.Header().Set("X-Limit", strconv.Itoa(clampedLimit(filter.Limit)))
 	w.Header().Set("X-Offset", strconv.Itoa(filter.Offset))
-	writeJSON(w, http.StatusOK, toDeckResponses(decks))
+	writeJSON(w, http.StatusOK, toDeckResponses(decks, h.files))
 }
 
 // ChangePassword handles PUT /me/password.

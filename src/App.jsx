@@ -98,7 +98,7 @@ const matchesQuery = (deck, q) => {
 export default function App() {
   const { categories, industries } = useTaxonomy()
   // A link shared with a client has to open the deck, not a sign-in form.
-  // Reads are public at the API already, so the link is the access — which is
+  // A single deck is public at the API, so the link is the access — which is
   // what the share menu says on it.
   //
   // It is access to that one deck, though, and nothing more. This used to mint

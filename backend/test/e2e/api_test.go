@@ -107,6 +107,7 @@ func TestMain(m *testing.M) {
 	favoriteUC := usecase.NewFavoriteUsecase(postgres.NewFavoriteRepository(pool))
 	progressUC := usecase.NewProgressUsecase(postgres.NewProgressRepository(pool))
 	tokens := httpdelivery.NewTokenManager(jwtTestSecret, time.Hour)
+	files := httpdelivery.NewFileSigner(jwtTestSecret)
 
 	// The same wiring production uses, so the suite exercises what actually
 	// runs: a token whose account has been deleted or suspended is refused.
@@ -139,20 +140,21 @@ func TestMain(m *testing.M) {
 		Auth:         httpdelivery.NewAuthHandler(userUC, tokens),
 		Register:     httpdelivery.NewRegistrationHandler(registrationUC, tokens),
 		Users:        httpdelivery.NewUserHandler(userUC),
-		Decks:        httpdelivery.NewDeckHandler(deckUC),
+		Decks:        httpdelivery.NewDeckHandler(deckUC, files),
 		Taxonomy:     httpdelivery.NewTaxonomyHandler(taxonomyUC),
 		Settings:     httpdelivery.NewSettingsHandler(settingsUC),
-		Me:           httpdelivery.NewMeHandler(userUC, deckUC),
+		Me:           httpdelivery.NewMeHandler(userUC, deckUC, files),
 		AuditLog:     httpdelivery.NewAuditHandler(auditUC),
 		Demos:        httpdelivery.NewDemoHandler(demoUC),
 		APIKeys:      httpdelivery.NewAPIKeyHandler(apiKeyUC, usecase.NewRoleUsecase(postgres.NewUserRepository(pool))),
 		APIKeyVerify: apiKeyUC,
 		AuditRepo:    auditRepo,
-		Uploads:      httpdelivery.NewUploadHandler(store, 25<<20),
+		Uploads:      httpdelivery.NewUploadHandler(store, 25<<20, files),
 		Favorites:    httpdelivery.NewFavoriteHandler(favoriteUC),
 		Progress:     httpdelivery.NewProgressHandler(progressUC),
 		Tokens:       tokens,
 		UploadDir:    store.Dir(),
+		Files:        files,
 		// Every request here comes from 127.0.0.1, so the production per-IP
 		// allowance would throttle the suite itself. Raised rather than disabled,
 		// so the middleware still runs on every call it wraps — a limiter that is
@@ -483,7 +485,7 @@ func TestDeckLifecycle(t *testing.T) {
 	}
 
 	// Appears in the public list
-	status, raw = do(t, http.MethodGet, "/decks", "", nil)
+	status, raw = do(t, http.MethodGet, "/decks", adminToken(t), nil)
 	requireStatus(t, http.StatusOK, status, raw)
 	var list []deckPayload
 	decode(t, raw, &list)
@@ -771,6 +773,7 @@ func TestUpload(t *testing.T) {
 
 		var out struct {
 			URL         string `json:"url"`
+			FileURL     string `json:"fileUrl"`
 			Name        string `json:"name"`
 			Size        int64  `json:"size"`
 			ContentType string `json:"contentType"`
@@ -793,8 +796,8 @@ func TestUpload(t *testing.T) {
 			t.Fatalf("file not written to disk: %v", err)
 		}
 
-		// And it is publicly downloadable, byte-for-byte.
-		res, err := http.Get(srv.URL + out.URL)
+		// And its signed link opens it, byte-for-byte.
+		res, err := http.Get(srv.URL + out.FileURL)
 		if err != nil {
 			t.Fatalf("download: %v", err)
 		}
@@ -855,6 +858,74 @@ func TestUpload(t *testing.T) {
 
 		if deck.Source.Type != "pdf" || deck.Source.Value != up.URL {
 			t.Fatalf("deck source not persisted: %+v", deck.Source)
+		}
+	})
+}
+
+// A stored file opens through the link its deck carries and through nothing
+// else, and nobody without an account can list the decks to collect links from.
+func TestFileAccess(t *testing.T) {
+	admin := adminToken(t)
+	status, raw := uploadFile(t, admin, "confidential.pdf", []byte("%PDF-1.4\n%%EOF\n"))
+	requireStatus(t, http.StatusCreated, status, raw)
+	var up struct {
+		URL string `json:"url"`
+	}
+	decode(t, raw, &up)
+
+	body := newDeckBody("E2E File Access")
+	body["slug"] = "e2e-file-access"
+	body["coverImage"] = up.URL
+	body["source"] = map[string]string{"type": "pdf", "value": up.URL}
+	status, raw = do(t, http.MethodPost, "/decks", admin, body)
+	requireStatus(t, http.StatusCreated, status, raw)
+	var created deckPayload
+	decode(t, raw, &created)
+	t.Cleanup(func() { do(t, http.MethodDelete, "/decks/"+created.ID, admin, nil) })
+
+	t.Run("the catalog needs an account", func(t *testing.T) {
+		for _, path := range []string{"/decks", "/decks?ids=" + created.ID, "/decks/stats"} {
+			status, raw := do(t, http.MethodGet, path, "", nil)
+			requireStatus(t, http.StatusUnauthorized, status, raw)
+		}
+	})
+
+	t.Run("a bare path, a wrong signature and the index are refused", func(t *testing.T) {
+		for _, path := range []string{up.URL, up.URL + "?exp=9999999999&sig=x", "/uploads/"} {
+			status, raw, h := doHead(t, path, admin)
+			requireStatus(t, http.StatusForbidden, status, raw)
+			if got := h.Get("Cache-Control"); got != "no-store" {
+				t.Errorf("%s: Cache-Control = %q, want no-store", path, got)
+			}
+		}
+	})
+
+	t.Run("a share link opens the deck and its file without an account", func(t *testing.T) {
+		for _, path := range []string{"/decks/" + created.ID, "/decks/by-slug/e2e-file-access"} {
+			status, raw := do(t, http.MethodGet, path, "", nil)
+			requireStatus(t, http.StatusOK, status, raw)
+			var got struct {
+				CoverImage string `json:"coverImage"`
+				CoverURL   string `json:"coverUrl"`
+				Source     struct {
+					Value   string `json:"value"`
+					FileURL string `json:"fileUrl"`
+				} `json:"source"`
+			}
+			decode(t, raw, &got)
+
+			// The stored paths come back clean, so saving an edit cannot write a
+			// signature into the row.
+			if got.Source.Value != up.URL || got.CoverImage != up.URL {
+				t.Fatalf("stored paths changed: %+v", got)
+			}
+			for _, link := range []string{got.Source.FileURL, got.CoverURL, got.Source.FileURL + "&download=Brief.pdf"} {
+				status, raw, h := doHead(t, link, "")
+				requireStatus(t, http.StatusOK, status, raw)
+				if cc := h.Get("Cache-Control"); !strings.HasPrefix(cc, "private") {
+					t.Errorf("%s: Cache-Control = %q; a shared cache could keep it", link, cc)
+				}
+			}
 		}
 	})
 }
@@ -921,7 +992,7 @@ func TestDeckListPaging(t *testing.T) {
 	})
 
 	t.Run("omitting limit applies a default instead of returning everything", func(t *testing.T) {
-		status, raw, h := doHead(t, "/decks", "")
+		status, raw, h := doHead(t, "/decks", adminToken(t))
 		requireStatus(t, http.StatusOK, status, raw)
 
 		var decks []deckPayload
@@ -938,7 +1009,7 @@ func TestDeckListPaging(t *testing.T) {
 	})
 
 	t.Run("limit above the ceiling is clamped, not rejected", func(t *testing.T) {
-		status, raw, h := doHead(t, "/decks?limit=9999", "")
+		status, raw, h := doHead(t, "/decks?limit=9999", adminToken(t))
 		requireStatus(t, http.StatusOK, status, raw)
 		if got := h.Get("X-Limit"); got != "200" {
 			t.Fatalf("X-Limit = %q, want the 200 ceiling", got)
@@ -946,8 +1017,8 @@ func TestDeckListPaging(t *testing.T) {
 	})
 
 	t.Run("consecutive pages do not overlap", func(t *testing.T) {
-		_, rawA, _ := doHead(t, "/decks?limit=10&offset=0", "")
-		_, rawB, _ := doHead(t, "/decks?limit=10&offset=10", "")
+		_, rawA, _ := doHead(t, "/decks?limit=10&offset=0", adminToken(t))
+		_, rawB, _ := doHead(t, "/decks?limit=10&offset=10", adminToken(t))
 
 		var pageA, pageB []deckPayload
 		decode(t, rawA, &pageA)
@@ -968,7 +1039,7 @@ func TestDeckListPaging(t *testing.T) {
 		// A client building `?ids=${ids.join(",")}` from an empty array sends
 		// exactly this. Falling back to a full listing would be silent and wrong.
 		for _, path := range []string{"/decks?ids=", "/decks?ids=,,,"} {
-			status, raw, h := doHead(t, path, "")
+			status, raw, h := doHead(t, path, adminToken(t))
 			requireStatus(t, http.StatusOK, status, raw)
 
 			var decks []deckPayload
@@ -984,7 +1055,7 @@ func TestDeckListPaging(t *testing.T) {
 
 	t.Run("ids= hydrates exactly the requested decks", func(t *testing.T) {
 		want := created[:3]
-		status, raw, _ := doHead(t, "/decks?ids="+strings.Join(want, ","), "")
+		status, raw, _ := doHead(t, "/decks?ids="+strings.Join(want, ","), adminToken(t))
 		requireStatus(t, http.StatusOK, status, raw)
 
 		var decks []deckPayload
@@ -1004,12 +1075,12 @@ func TestDeckListPaging(t *testing.T) {
 	})
 
 	t.Run("malformed ids are rejected", func(t *testing.T) {
-		status, raw := do(t, http.MethodGet, "/decks?ids=not-a-uuid", "", nil)
+		status, raw := do(t, http.MethodGet, "/decks?ids=not-a-uuid", adminToken(t), nil)
 		requireStatus(t, http.StatusBadRequest, status, raw)
 	})
 
 	t.Run("stats count the catalog, not a page", func(t *testing.T) {
-		status, raw := do(t, http.MethodGet, "/decks/stats", "", nil)
+		status, raw := do(t, http.MethodGet, "/decks/stats", adminToken(t), nil)
 		requireStatus(t, http.StatusOK, status, raw)
 
 		var stats struct {
@@ -1353,7 +1424,7 @@ func TestSearchTreatsWildcardsLiterally(t *testing.T) {
 
 	search := func(q string) []deckPayload {
 		t.Helper()
-		status, raw := do(t, http.MethodGet, "/decks?search="+url.QueryEscape(q), "", nil)
+		status, raw := do(t, http.MethodGet, "/decks?search="+url.QueryEscape(q), adminToken(t), nil)
 		requireStatus(t, http.StatusOK, status, raw)
 		var out []deckPayload
 		decode(t, raw, &out)
@@ -1440,11 +1511,11 @@ func TestUploadHardening(t *testing.T) {
 		requireStatus(t, http.StatusCreated, status, raw)
 
 		var out struct {
-			URL string `json:"url"`
+			FileURL string `json:"fileUrl"`
 		}
 		decode(t, raw, &out)
 
-		res, err := http.Get(srv.URL + out.URL)
+		res, err := http.Get(srv.URL + out.FileURL)
 		if err != nil {
 			t.Fatalf("fetch upload: %v", err)
 		}
@@ -2141,7 +2212,7 @@ func TestSearchMatchesTags(t *testing.T) {
 	t.Cleanup(func() { do(t, http.MethodDelete, "/decks/"+created.ID, admin, nil) })
 
 	t.Run("a tag is matched", func(t *testing.T) {
-		status, raw := do(t, http.MethodGet, "/decks?search=quokka", "", nil)
+		status, raw := do(t, http.MethodGet, "/decks?search=quokka", adminToken(t), nil)
 		requireStatus(t, http.StatusOK, status, raw)
 
 		var found []deckPayload
@@ -2158,6 +2229,7 @@ func TestSearchMatchesTags(t *testing.T) {
 		if err != nil {
 			t.Fatalf("new request: %v", err)
 		}
+		req.Header.Set("Authorization", "Bearer "+adminToken(t))
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatalf("get: %v", err)
@@ -2171,7 +2243,7 @@ func TestSearchMatchesTags(t *testing.T) {
 	})
 
 	t.Run("stats lists the real tags", func(t *testing.T) {
-		status, raw := do(t, http.MethodGet, "/decks/stats", "", nil)
+		status, raw := do(t, http.MethodGet, "/decks/stats", adminToken(t), nil)
 		requireStatus(t, http.StatusOK, status, raw)
 
 		var stats struct {
@@ -2513,7 +2585,7 @@ func TestPhotoDeck(t *testing.T) {
 	})
 
 	t.Run("a listing carries the photos too, without asking per deck", func(t *testing.T) {
-		status, raw := do(t, http.MethodGet, "/decks?search=E2E%20Photo%20Deck", "", nil)
+		status, raw := do(t, http.MethodGet, "/decks?search=E2E%20Photo%20Deck", adminToken(t), nil)
 		requireStatus(t, http.StatusOK, status, raw)
 
 		var list []struct {
@@ -2633,7 +2705,7 @@ func TestDeckSlug(t *testing.T) {
 		// And the rejected deck must not be in the catalog. It was inserted
 		// before the name could be claimed, so a create that answers 409 has
 		// to have taken it back out again.
-		status, raw = do(t, http.MethodGet, "/decks?search=E2E%20Slug%20Rival", "", nil)
+		status, raw = do(t, http.MethodGet, "/decks?search=E2E%20Slug%20Rival", adminToken(t), nil)
 		requireStatus(t, http.StatusOK, status, raw)
 		var list []struct{ ID string }
 		decode(t, raw, &list)

@@ -30,17 +30,14 @@ export default function SharedDeckPage({ deckRef, onSignIn }) {
 
   useEffect(() => {
     let cancelled = false
-    const fetchDeck = slug
-      ? // A named link resolves to exactly one deck or to nothing, so a 404
-        // here is "that deck is gone" rather than an error to retry.
-        api
-          .getDeckBySlug(slug)
-          .then((deck) => [deck])
-          .catch((err) => {
-            if (err?.status === 404) return []
-            throw err
-          })
-      : api.listDecksByIds([id]).then((res) => res.data || [])
+    // Either link resolves to exactly one deck or to nothing, so a 404 here is
+    // "that deck is gone" rather than an error to retry.
+    const fetchDeck = (slug ? api.getDeckBySlug(slug) : api.getDeck(id))
+      .then((deck) => [deck])
+      .catch((err) => {
+        if (err?.status === 404) return []
+        throw err
+      })
 
     fetchDeck
       .then((list) => {

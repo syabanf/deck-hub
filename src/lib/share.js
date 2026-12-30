@@ -119,9 +119,12 @@ export const downloadFilename = (deck) => {
 // The server sets Content-Disposition from this. It has to come from the
 // server: the `download` attribute is ignored cross-origin, and in development
 // the app and the API sit on different ports.
-export const downloadUrl = (deck, absolute) => {
-  const raw = deck?.source?.raw ?? deck?.source?.value ?? ''
-  return `${absolute(raw)}?download=${encodeURIComponent(downloadFilename(deck))}`
+//
+// Built on source.value, which carries the signature the file is served with,
+// so the name is added to a query that is already there.
+export const downloadUrl = (deck) => {
+  const url = deck?.source?.value ?? ''
+  return `${url}${url.includes('?') ? '&' : '?'}download=${encodeURIComponent(downloadFilename(deck))}`
 }
 
 export const copyToClipboard = async (text) => {

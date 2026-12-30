@@ -189,8 +189,8 @@ export async function uploadFile(file) {
     throw err
   }
   // `path` is what gets persisted on the deck (origin-independent); `url` is
-  // the absolute form for immediate use in the browser.
-  return { ...data, path: data.url, url: absoluteUrl(data.url) }
+  // the signed, absolute form for immediate use in the browser.
+  return { ...data, path: data.url, url: absoluteUrl(data.fileUrl || data.url) }
 }
 
 // ─────────────── Endpoints ───────────────
@@ -227,22 +227,26 @@ export const api = {
       if (v !== undefined && v !== null && v !== '') qs.set(k, v)
     }
     const q = qs.toString()
-    return request(`/decks${q ? `?${q}` : ''}`, { meta: true })
+    return request(`/decks${q ? `?${q}` : ''}`, { auth: true, meta: true })
   },
 
   // Hydrate a known set of decks (favourites, continue-watching) without
   // listing the catalog. Capped server-side at the max page size.
   listDecksByIds: (ids) => {
     if (!ids?.length) return Promise.resolve({ data: [], total: 0 })
-    return request(`/decks?ids=${ids.join(',')}&limit=200`, { meta: true })
+    return request(`/decks?ids=${ids.join(',')}&limit=200`, { auth: true, meta: true })
   },
+
+  // One deck, by id. Public where the listing is not: this is what a ?deck=<id>
+  // share link opens for a visitor with no account.
+  getDeck: (id) => request(`/decks/${encodeURIComponent(id)}`),
 
   // Resolve a readable share link. Public, like fetching by id — the link is
   // the access. A slug the deck has since been renamed away from still
   // resolves, so a link sent months ago keeps opening.
   getDeckBySlug: (slug) => request(`/decks/by-slug/${encodeURIComponent(slug)}`),
 
-  deckStats: () => request('/decks/stats'),
+  deckStats: () => request('/decks/stats', { auth: true }),
   createDeck: (deck) => request('/decks', { method: 'POST', body: deck, auth: true }),
   updateDeck: (id, patch) => request(`/decks/${id}`, { method: 'PUT', body: patch, auth: true }),
   deleteDeck: (id) => request(`/decks/${id}`, { method: 'DELETE', auth: true }),
@@ -376,22 +380,26 @@ const hashString = (s) => {
 // playback form. Saving `value` would pin an upload to whatever origin the
 // browser happened to use and replace canonical URLs with embed ones; saving
 // `type` would flatten gslides/embed decks into plain 'url'.
+//
+// An uploaded file opens only through `fileUrl`, the signed link the server
+// sends beside the stored path. `value` is built from that; `raw` never is, or
+// an edit would save a signature that stops working in two days.
 const normalizeSource = (src) => {
   const type = (src?.type || '').toLowerCase()
   const raw = src?.value || ''
+  const link = absoluteUrl(src?.fileUrl || raw)
 
   if (type === 'video') {
     // Uploaded videos are a relative /uploads path; make it absolute first so
     // detectVideo can recognise it as a direct file.
-    const url = absoluteUrl(raw)
-    const info = detectVideo(url)
+    const info = detectVideo(link)
     if (info) return { type: 'video', value: info.embedUrl, raw, rawType: type, kind: info.kind, platform: info.platform }
-    return { type: 'video', value: url, raw, rawType: type, kind: 'iframe' }
+    return { type: 'video', value: link, raw, rawType: type, kind: 'iframe' }
   }
   if (type === 'pdf') {
     // Uploaded/remote PDFs are fetched by pdf.js from their URL; legacy decks
     // may still carry inline base64.
-    if (/^(https?:|\/)/i.test(raw)) return { type: 'pdf', value: absoluteUrl(raw), raw, rawType: type, remote: true }
+    if (/^(https?:|\/)/i.test(raw)) return { type: 'pdf', value: link, raw, rawType: type, remote: true }
     return { type: 'pdf', value: raw, raw, rawType: type }
   }
   if (type === 'photos') {
@@ -401,11 +409,11 @@ const normalizeSource = (src) => {
     //
     // It has to be recognised here or it falls through to the iframe branch
     // below, and the player renders a photo deck as a web page.
-    return { type: 'photos', value: absoluteUrl(raw), raw, rawType: type }
+    return { type: 'photos', value: link, raw, rawType: type }
   }
   // gslides / embed / url (and anything else) → iframe; UrlStage's toEmbedUrl
   // handles the Google-Slides conversion.
-  return { type: 'url', value: absoluteUrl(raw), raw, rawType: type || 'url' }
+  return { type: 'url', value: link, raw, rawType: type || 'url' }
 }
 
 export const normalizeDeck = (d) => {
@@ -419,13 +427,13 @@ export const normalizeDeck = (d) => {
     // An uploaded cover wins; without one Cover falls back to its own artwork,
     // which is why coverImage is optional rather than required. Resolved
     // against the API base because the stored path is server-relative.
-    image: d.coverImage ? absoluteUrl(d.coverImage) : d.image,
+    image: d.coverImage ? absoluteUrl(d.coverUrl || d.coverImage) : d.image,
     source: normalizeSource(d.source),
     // Photos of a gallery deck, absolutised the same way the cover is: the
     // stored paths are server-relative and the app may be on another origin
     // in development.
     images: Array.isArray(d.images)
-      ? d.images.map((img) => ({ ...img, url: absoluteUrl(img.url) }))
+      ? d.images.map((img) => ({ ...img, url: absoluteUrl(img.fileUrl || img.url) }))
       : [],
   }
 }

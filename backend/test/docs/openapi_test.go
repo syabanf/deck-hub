@@ -76,23 +76,24 @@ func mountedRoutes(t *testing.T) map[string]bool {
 		Register: httpdelivery.NewRegistrationHandler(nil, nil),
 		Users:    httpdelivery.NewUserHandler(nil),
 		WSystem:  httpdelivery.NewWSystemHandler(httpdelivery.OIDCConfig{}, "", "", nil, nil, nil),
-		Decks:    httpdelivery.NewDeckHandler(nil),
+		Decks:    httpdelivery.NewDeckHandler(nil, nil),
 		Taxonomy: httpdelivery.NewTaxonomyHandler(nil),
 		Settings: httpdelivery.NewSettingsHandler(nil),
-		Me:       httpdelivery.NewMeHandler(nil, nil),
+		Me:       httpdelivery.NewMeHandler(nil, nil, nil),
 		AuditLog: httpdelivery.NewAuditHandler(nil),
 		Demos:    httpdelivery.NewDemoHandler(nil),
 		APIKeys:  httpdelivery.NewAPIKeyHandler(nil, nil),
 		// The /roles route is mounted only when a verifier is supplied as
 		// well as the handler. Never called: chi only needs it non-nil.
 		APIKeyVerify: stubVerifier{},
-		Uploads:      httpdelivery.NewUploadHandler(nil, 0),
+		Uploads:      httpdelivery.NewUploadHandler(nil, 0, nil),
 		Favorites:    httpdelivery.NewFavoriteHandler(nil),
 		Progress:     httpdelivery.NewProgressHandler(nil),
 		Docs:         httpdelivery.NewDocsHandler(),
 		Tokens:       httpdelivery.NewTokenManager("test-secret", 0),
 		// Non-empty so the static /uploads/* route is mounted; never read from.
 		UploadDir: t.TempDir(),
+		Files:     httpdelivery.NewFileSigner("test-secret"),
 	}
 	requireAllHandlersSet(t, deps)
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { absoluteUrl, uploadFile } from '../lib/api.js'
+import { uploadFile } from '../lib/api.js'
 import { humanizeError } from '../lib/errors.js'
 import { useTaxonomy } from '../lib/taxonomy.jsx'
 import { useClosable } from '../lib/useClosable.js'
@@ -273,7 +273,7 @@ export default function EditDeckModal({ deck, onSave, onClose, saving = false, e
               <div className="w-24 h-16 rounded-lg border border-deck-border bg-deck-card overflow-hidden shrink-0 grid place-items-center">
                 {coverFile?.preview || coverImage ? (
                   <img
-                    src={coverFile?.preview || absoluteUrl(coverImage)}
+                    src={coverFile?.preview || deck.image}
                     alt=""
                     className="w-full h-full object-cover"
                   />

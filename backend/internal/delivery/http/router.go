@@ -52,6 +52,10 @@ type RouterDeps struct {
 	// the static /uploads/* route is not mounted.
 	UploadDir string
 
+	// Files checks the signature every stored file is requested with. Nil
+	// refuses all of them.
+	Files *FileSigner
+
 	// CORSOrigins are the browser origins allowed to call the API. Empty falls
 	// back to the Vite dev origin.
 	CORSOrigins []string
@@ -144,7 +148,7 @@ func NewRouter(d RouterDeps) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	// API reference. Public: it documents an API whose reads are public anyway,
+	// API reference. Public: the source it describes is public,
 	// and a reference nobody can open is a reference nobody uses.
 	if d.Docs != nil {
 		r.Get("/docs", d.Docs.Page)
@@ -290,12 +294,12 @@ func NewRouter(d RouterDeps) http.Handler {
 		r.Delete("/{id}", d.Users.Delete)
 	})
 
-	// Decks: reads + view increment are public; create/update/delete require
-	// an authenticated admin or editor.
+	// Decks: browsing the catalog takes an account, of any role. A single deck
+	// does not: the share link is the access, and it opens that one deck.
 	r.Route("/decks", func(r chi.Router) {
-		r.Get("/", d.Decks.List)
+		r.With(d.Tokens.JWTAuth).Get("/", d.Decks.List)
 		// Must be registered before /{id} so "stats" isn't parsed as a deck id.
-		r.Get("/stats", d.Decks.Stats)
+		r.With(d.Tokens.JWTAuth).Get("/stats", d.Decks.Stats)
 		// Likewise "by-slug". Its own path rather than letting /{id} accept
 		// either: a slug that happens to parse as a UUID would otherwise be
 		// ambiguous, and the two lookups have different not-found meanings.
@@ -346,8 +350,8 @@ func NewRouter(d RouterDeps) http.Handler {
 		})
 	}
 
-	// Uploads: writing requires an authenticated admin/editor; the stored files
-	// themselves are served publicly so decks can reference them.
+	// Uploads: writing requires an authenticated admin/editor; reading a stored
+	// file requires the signed link that comes with its deck. See FileSigner.
 	if d.Uploads != nil {
 		r.Group(func(r chi.Router) {
 			r.Use(d.Tokens.JWTAuth)
@@ -358,6 +362,18 @@ func NewRouter(d RouterDeps) http.Handler {
 	if d.UploadDir != "" {
 		fileServer := http.StripPrefix("/uploads/", http.FileServer(http.Dir(d.UploadDir)))
 		r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
+			if !d.Files.Valid(r) {
+				// no-store, or Cloudflare may remember the refusal by path.
+				w.Header().Set("Cache-Control", "no-store")
+				writeErrorMsg(w, http.StatusForbidden, "forbidden",
+					"this file link is missing its signature or has expired")
+				return
+			}
+			// private keeps shared caches out. Cloudflare stores .pdf and .jpg
+			// by default and answers later requests itself, so a copy there
+			// would outlive the expiry this link was given.
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+
 			// Uploads are attacker-supplied bytes served from the API's own
 			// origin. Content-Type is derived from the extension, so a file
 			// named .pdf holding HTML is already labelled application/pdf —

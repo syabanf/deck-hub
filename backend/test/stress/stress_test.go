@@ -134,6 +134,7 @@ func TestMain(m *testing.M) {
 	userUC := usecase.NewUserUsecase(postgres.NewUserRepository(pool))
 	deckUC := usecase.NewDeckUsecase(postgres.NewDeckRepository(pool), postgres.NewTaxonomyRepository(pool))
 	tokens := httpdelivery.NewTokenManager("stress-secret", time.Hour)
+	files := httpdelivery.NewFileSigner("stress-secret")
 
 	// Wired as production wires it, so the numbers include the account lookup
 	// every authenticated request now does. Measuring a cheaper server than
@@ -156,10 +157,11 @@ func TestMain(m *testing.M) {
 	srv = httptest.NewServer(httpdelivery.NewRouter(httpdelivery.RouterDeps{
 		Auth:      httpdelivery.NewAuthHandler(userUC, tokens),
 		Users:     httpdelivery.NewUserHandler(userUC),
-		Decks:     httpdelivery.NewDeckHandler(deckUC),
-		Uploads:   httpdelivery.NewUploadHandler(store, 25<<20),
+		Decks:     httpdelivery.NewDeckHandler(deckUC, files),
+		Uploads:   httpdelivery.NewUploadHandler(store, 25<<20, files),
 		Tokens:    tokens,
 		UploadDir: store.Dir(),
+		Files:     files,
 		// This suite measures backend capacity, and every request comes from one
 		// address — the production auth allowance would turn the login scenario
 		// into a measurement of the rate limiter instead of bcrypt. Raised here;
@@ -284,7 +286,12 @@ func bootstrap() error {
 	}
 	adminJWT = out.Token
 
-	res2, err := client.Get(srv.URL + "/decks?limit=1")
+	req, err := http.NewRequest(http.MethodGet, srv.URL+"/decks?limit=1", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+adminJWT)
+	res2, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -383,7 +390,10 @@ func drain(res *http.Response) int64 {
 
 func get(path string) requestFn {
 	return func() (int, int64, error) {
-		res, err := client.Get(srv.URL + path)
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+path, nil)
+		// The listing needs an account; the routes that do not ignore this.
+		req.Header.Set("Authorization", "Bearer "+adminJWT)
+		res, err := client.Do(req)
 		if err != nil {
 			return 0, 0, err
 		}
